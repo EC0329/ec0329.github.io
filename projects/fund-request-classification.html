@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fund Request Classification · Emma Chang</title>
+<meta name="description" content="How Emma Chang designed weighted rules that pick the accounting treatment for partner fund requests, with a research assistant for the cases the rules can't settle.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<script>
+(function () { try { var m = localStorage.getItem("portfolio-theme"); if (m === "light" || m === "dark") document.documentElement.setAttribute("data-theme", m); } catch (e) {} })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f1; --surface: #fcfcfb; --surface-2: #f0f0ec;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #807e78;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,.10);
+  --a: #2a78d6; --a-soft: #e4effc; --b: #c9501f; --b-soft: #fdeae1;
+  --g: #0ca30c; --g-text: #0a6e0a; --g-soft: #e3f4e3; --warn: #9a6700; --warn-soft: #fbf0d4;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #242422;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a988f;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,.10);
+    --a: #5a9cec; --a-soft: #15253a; --b: #f0844f; --b-soft: #36200f;
+    --g-text: #4ec96b; --g-soft: #12291a; --warn: #f0b54a; --warn-soft: #33270d;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --surface-2: #242422;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a988f;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,.10);
+  --a: #5a9cec; --a-soft: #15253a; --b: #f0844f; --b-soft: #36200f;
+  --g-text: #4ec96b; --g-soft: #12291a; --warn: #f0b54a; --warn-soft: #33270d;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--a); }
+code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; background: var(--surface-2); padding: .08em .35em; border-radius: 5px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+p { margin: .5em 0; }
+.muted { color: var(--muted); } .ink2 { color: var(--ink-2); }
+.skip { position: absolute; left: -9999px; top: 8px; z-index: 99; background: var(--ink); color: var(--page); padding: 8px 12px; border-radius: 8px; }
+.skip:focus { left: 8px; }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+
+/* top bar */
+.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--page) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.topbar .wrap { display: flex; align-items: center; gap: 16px; height: 54px; }
+.back { font-size: 13.5px; text-decoration: none; color: var(--ink-2); white-space: nowrap; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.back:hover { color: var(--ink); border-color: var(--a); }
+.topbar b { font-size: 14px; white-space: nowrap; }
+.topbar nav { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.topbar nav a { color: var(--ink-2); text-decoration: none; font-size: 13.5px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.topbar nav a:hover { background: var(--surface-2); color: var(--ink); }
+.theme-btn { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; white-space: nowrap; margin-left: auto; }
+@media (max-width: 900px) { .topbar nav { display: none; } .topbar b { flex: 1; overflow: hidden; text-overflow: ellipsis; } }
+@media (max-width: 420px) { .topbar b { display: none; } }
+
+section { padding: 56px 0 8px; scroll-margin-top: 60px; }
+.eyebrow { font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+h2 { font-size: 30px; letter-spacing: -.01em; margin-bottom: 10px; }
+h3 { font-size: 18px; }
+.lead { font-size: 18px; color: var(--ink-2); max-width: 760px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 22px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 860px) { .grid4 { grid-template-columns: 1fr 1fr; } .grid2 { grid-template-columns: 1fr; } }
+@media (max-width: 520px) { .grid4 { grid-template-columns: 1fr; } }
+.note { font-size: 13px; color: var(--muted); }
+.label-tag { display: inline-block; font-size: 12px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--warn-soft); color: var(--warn); letter-spacing: .01em; }
+
+/* hero */
+.hero { padding: 64px 0 20px; }
+.hero h1 { font-size: 44px; letter-spacing: -.02em; max-width: 880px; }
+.hero h1 em { font-style: normal; background: linear-gradient(90deg, var(--a), var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.hero .lead { margin-top: 14px; }
+@media (max-width: 600px) { .hero { padding-top: 40px; } .hero h1 { font-size: 31px; } h2 { font-size: 25px; } .lead { font-size: 16.5px; } }
+.btnrow { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 18px; }
+.btn { font: inherit; font-size: 14px; padding: 8px 15px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; text-decoration: none; display: inline-block; transition: transform .15s, border-color .15s; }
+.btn:hover { transform: translateY(-1px); border-color: var(--a); }
+.btn.dark { background: var(--ink); color: var(--page); border-color: var(--ink); font-weight: 600; }
+.btn.primary { background: var(--a); border-color: var(--a); color: #fff; font-weight: 600; }
+.btn:disabled { opacity: .45; cursor: default; transform: none; }
+.btn[aria-pressed="true"] { border-color: var(--a); box-shadow: 0 0 0 3px var(--a-soft); }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+.tile .ic { width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; font-size: 16px; font-weight: 800; margin-bottom: 10px; background: var(--a-soft); color: var(--a); }
+.tile b { display: block; font-size: 15.5px; margin-bottom: 3px; }
+.tile span { font-size: 13.5px; color: var(--ink-2); }
+.tiles { margin-top: 28px; }
+
+/* before / after */
+.chip { display: inline-block; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+.chip.a { background: var(--a-soft); color: var(--a); }
+.card ol, .card ul { padding-left: 20px; margin: 8px 0 0; color: var(--ink-2); }
+.card li { margin: 5px 0; }
+.calc { margin-top: 18px; }
+.calc-grid { display: grid; grid-template-columns: repeat(3, 1fr) 1.2fr; gap: 14px 18px; align-items: end; margin-top: 12px; }
+@media (max-width: 860px) { .calc-grid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 520px) { .calc-grid { grid-template-columns: 1fr; } }
+.calc label { display: flex; flex-direction: column; gap: 5px; font-size: 13.5px; color: var(--ink-2); }
+.calc input { font: inherit; font-size: 15px; padding: 7px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface-2); color: var(--ink); width: 100%; font-variant-numeric: tabular-nums; }
+.calc-out { background: var(--a-soft); border-radius: 12px; padding: 12px 14px; }
+.calc-out b { display: block; font-size: 26px; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.calc-out span { font-size: 13px; color: var(--ink-2); }
+
+/* rules */
+.flow { list-style: none; padding: 0; margin: 12px 0 0; display: grid; gap: 6px; }
+.flow li { display: grid; grid-template-columns: 26px 1fr auto; gap: 10px; align-items: center; padding: 8px 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); font-size: 14.5px; color: var(--ink-2); transition: all .2s; }
+.flow .rn { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 12px; font-weight: 700; color: var(--ink); }
+.flow li.fired { border-color: var(--a); background: var(--a-soft); color: var(--ink); }
+.flow li.fired .rn { background: var(--a); color: #fff; }
+.flow li.unreached { opacity: .4; }
+.tbl-wrap { overflow-x: auto; padding: 0; }
+table.mx { width: 100%; border-collapse: collapse; font-size: 14px; }
+table.mx th, table.mx td { text-align: left; vertical-align: top; padding: 9px 12px; border-bottom: 1px solid var(--grid); }
+table.mx thead th { font-size: 12.5px; color: var(--muted); font-weight: 600; background: var(--surface-2); }
+table.mx td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.t-con { color: var(--b); font-weight: 700; }
+.t-opx { color: var(--a); font-weight: 700; }
+.t-inv { color: var(--warn); font-weight: 700; }
+
+/* engine */
+.presets { display: flex; gap: 8px; flex-wrap: wrap; margin: 16px 0; }
+.eng { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; align-items: start; }
+@media (max-width: 860px) { .eng { grid-template-columns: 1fr; } }
+.req-head { font-size: 13.5px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+.req-head b { color: var(--ink); }
+fieldset.q { border: 0; margin: 0; padding: 10px 0; border-bottom: 1px solid var(--grid); display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: center; }
+fieldset.q:last-child { border-bottom: 0; }
+fieldset.q legend { float: left; padding: 0; font-size: 14.5px; font-weight: 600; }
+fieldset.q .w { font-size: 12px; color: var(--muted); font-weight: 400; display: block; margin-top: 2px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 9px; overflow: hidden; background: var(--surface-2); }
+.seg label { position: relative; font-size: 13px; padding: 6px 11px; cursor: pointer; color: var(--ink-2); user-select: none; }
+.seg label + label { border-left: 1px solid var(--border); }
+.seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.seg label:has(input:checked) { background: var(--ink); color: var(--page); font-weight: 600; }
+.seg label:has(input:focus-visible) { outline: 2px solid var(--a); outline-offset: -2px; }
+@media (max-width: 520px) { fieldset.q { grid-template-columns: 1fr; } .seg { justify-self: start; } }
+.verdict { font-size: 36px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; margin: 2px 0 4px; }
+.balance { margin: 16px 0 6px; }
+.balance .lbls { display: flex; justify-content: space-between; font-size: 12.5px; color: var(--muted); margin-bottom: 4px; }
+.balance .track { position: relative; height: 14px; border-radius: 7px; background: var(--surface-2); overflow: hidden; }
+.balance .zone { position: absolute; top: 0; bottom: 0; background: var(--warn-soft); }
+.balance .mid { position: absolute; left: 50%; top: -2px; bottom: -2px; width: 2px; background: var(--axis); }
+.balance .fill { position: absolute; top: 3px; bottom: 3px; border-radius: 4px; transition: left .35s, width .35s, background .35s; }
+.scores { display: flex; gap: 18px; flex-wrap: wrap; font-size: 14px; margin-top: 8px; font-variant-numeric: tabular-nums; }
+.why { margin-top: 12px; font-size: 14.5px; color: var(--ink-2); background: var(--surface-2); border-radius: 10px; padding: 10px 12px; }
+
+/* research demo */
+.sim { margin-top: 18px; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; box-shadow: var(--shadow); background: var(--surface); }
+.sim-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: var(--surface-2); border-bottom: 1px solid var(--border); font-size: 13px; }
+.sim-bar .dots i { display: inline-block; width: 11px; height: 11px; border-radius: 50%; margin-right: 5px; background: var(--axis); }
+.sim-bar .ttl { font-weight: 700; flex: 1; min-width: 160px; }
+.sim-body { display: grid; grid-template-columns: 300px 1fr; min-height: 460px; }
+@media (max-width: 860px) { .sim-body { grid-template-columns: 1fr; } }
+.sim-side { border-right: 1px solid var(--border); padding: 16px; background: color-mix(in srgb, var(--surface-2) 45%, var(--surface)); }
+@media (max-width: 860px) { .sim-side { border-right: 0; border-bottom: 1px solid var(--border); } }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 13.5px; margin: 10px 0 0; }
+.kv dt { color: var(--muted); }
+.kv dd { margin: 0; color: var(--ink); overflow-wrap: anywhere; }
+.rulebox { margin-top: 14px; border: 1px dashed var(--warn); border-radius: 10px; padding: 10px 12px; font-size: 13.5px; background: var(--warn-soft); color: var(--ink); }
+.sim-main { padding: 16px; display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.stepper { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+@media (max-width: 600px) { .stepper { grid-template-columns: 1fr 1fr; } }
+.stepper li { font-size: 12px; border: 1px solid var(--border); border-radius: 8px; padding: 6px 8px; color: var(--muted); background: var(--surface); transition: all .2s; }
+.stepper li b { display: block; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.stepper li.run { border-color: var(--a); color: var(--ink); box-shadow: 0 0 0 3px var(--a-soft); }
+.stepper li.done { border-color: var(--g); color: var(--g-text); }
+.log { background: #0f1115; color: #d7dae0; border-radius: 12px; padding: 12px 14px; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; height: 210px; overflow-y: auto; border: 1px solid rgba(255,255,255,.08); }
+.log .ln { white-space: pre-wrap; animation: fadein .2s ease-out; }
+@keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+.l-dim { color: #8b919c; } .l-ok { color: #4ec96b; } .l-warn { color: #f0b54a; } .l-acc { color: #7db4ff; } .l-or { color: #ff9a6b; }
+.cursor::after { content: "▍"; animation: blink 1s steps(1) infinite; color: #7db4ff; }
+@keyframes blink { 50% { opacity: 0; } }
+.evid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 1000px) { .evid { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 600px) { .evid { grid-template-columns: 1fr; } }
+.ev { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; font-size: 13px; background: var(--surface); animation: fadein .3s ease-out; }
+.ev .src { font-size: 11.5px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; overflow-wrap: anywhere; }
+.ev b { display: block; font-size: 13.5px; margin: 2px 0 3px; }
+.ev .pts { display: inline-block; margin-top: 6px; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; }
+.pts.con { background: var(--b-soft); color: var(--b); } .pts.opx { background: var(--a-soft); color: var(--a); } .pts.neu { background: var(--surface-2); color: var(--ink-2); }
+.empty { font-size: 13.5px; color: var(--muted); border: 1px dashed var(--border); border-radius: 10px; padding: 14px; text-align: center; }
+.reco { border: 1.5px solid var(--b); border-radius: 12px; padding: 14px 16px; background: color-mix(in srgb, var(--b-soft) 55%, var(--surface)); animation: fadein .3s ease-out; }
+.reco .top { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.reco .top b { font-size: 22px; color: var(--b); }
+.reco ol { margin: 8px 0 0; padding-left: 20px; font-size: 14px; color: var(--ink-2); }
+.reco li { margin: 4px 0; }
+.signoff { border-top: 1px solid var(--border); padding-top: 12px; margin-top: 12px; }
+.signoff .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.ovr { display: grid; grid-template-columns: 200px 1fr; gap: 10px; margin-top: 10px; }
+@media (max-width: 600px) { .ovr { grid-template-columns: 1fr; } }
+.ovr label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.ovr select, .ovr textarea { font: inherit; font-size: 14px; padding: 7px 9px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); }
+.ovr textarea { resize: vertical; min-height: 42px; }
+.decided { margin-top: 10px; padding: 10px 12px; border-radius: 10px; font-size: 14px; background: var(--g-soft); color: var(--ink); }
+.decided b { color: var(--g-text); }
+.err { color: var(--b); font-size: 13px; }
+
+/* testing */
+.pat { display: grid; gap: 10px; margin-top: 8px; }
+.pat div { border-left: 3px solid var(--a); padding: 2px 0 2px 12px; font-size: 14px; color: var(--ink-2); }
+.pat b { color: var(--ink); display: block; font-size: 14.5px; }
+
+footer { padding: 34px 0 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); margin-top: 56px; }
+footer p { margin: 6px 0; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="topbar"><div class="wrap">
+  <a class="back" href="../index.html#projects">← All projects</a>
+  <b>Fund Request Classification</b>
+  <nav aria-label="Sections">
+    <a href="#change">What changed</a><a href="#rules">The rules</a><a href="#try">Try the rules</a><a href="#research">Research assistant</a><a href="#testing">Testing</a>
+  </nav>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch colour theme">◐ Auto</button>
+</div></div>
+
+<main id="main">
+<header class="hero"><div class="wrap">
+  <div class="eyebrow">Work project · Accounting treatment for partner incentives</div>
+  <h1>From a daily spreadsheet investigation to <em>rules-first, research-assisted decisions</em> on every fund request.</h1>
+  <p class="lead">When a company pays a partner through an incentive program, the payment has to be booked as either an <b>expense (OpEx)</b> or a <b>reduction of revenue (contra revenue)</b>. I designed the weighted, multi-criteria rules that make that call. The rules settle the clear cases. For the rest, an app uses an LLM and web search to research the request and propose a treatment, and a person signs off.</p>
+  <div class="btnrow">
+    <a class="btn dark" href="#try">Try the rules →</a>
+    <a class="btn" href="#research">Watch the research assistant</a>
+    <a class="btn" href="#testing">How I tested it</a>
+  </div>
+  <div class="grid4 tiles">
+    <div class="tile"><div class="ic" aria-hidden="true">1</div><b>Designed the rules</b><span>The criteria, how much each one counts, and when a request goes to a person.</span></div>
+    <div class="tile"><div class="ic" aria-hidden="true">2</div><b>Wrote the requirements</b><span>The order of checks, the data each one needs, and what happens when data is missing.</span></div>
+    <div class="tile"><div class="ic" aria-hidden="true">3</div><b>Reviewed the output</b><span>Checked the results run by run and fed every fix back into the rules.</span></div>
+    <div class="tile"><div class="ic" aria-hidden="true">4</div><b>Led the testing</b><span>Compared the rules with past decisions and chased every disagreement.</span></div>
+  </div>
+  <p class="note" style="margin-top:14px">This page uses a fictional company, Tidewater Cloud Services, and fictional partners. The rules shown are simplified for illustration. The app was built with AI coding tools under my direction.</p>
+</div></header>
+
+<!-- before and after -->
+<section id="change"><div class="wrap">
+  <div class="eyebrow">1 · What changed</div>
+  <h2>From reviewing every request to reviewing only the judgment calls</h2>
+  <div class="grid2" style="margin-top:18px">
+    <div class="card">
+      <span class="chip">Before · a spreadsheet, every day</span>
+      <h3 style="margin:12px 0 6px">Every request looked at by hand</h3>
+      <ol>
+        <li>Export the day's fund requests into a new sheet.</li>
+        <li>Work out which ones are new since the last review.</li>
+        <li>For each one, look up who pays the invoices and how the partner relates to the end customer.</li>
+        <li>Search the web and ask colleagues when the relationship was unclear, then save the evidence.</li>
+        <li>Write a note and a treatment for each request, and summarise the day for the team.</li>
+      </ol>
+    </div>
+    <div class="card">
+      <span class="chip a">After · rules first, then research</span>
+      <h3 style="margin:12px 0 6px">The rules settle the clear cases</h3>
+      <ol>
+        <li>The weighted rules score every request and settle the ones with a clear answer.</li>
+        <li>The rest are marked <b>Investigate</b> and go to the research app.</li>
+        <li>The app researches the partner, the payer and the funded activity, and proposes a treatment with its reasons and sources.</li>
+        <li>A reviewer approves or overrides each proposal, with a reason.</li>
+        <li>Decisions are stored, so a repeat request for the same partner and customer reuses the earlier answer.</li>
+      </ol>
+      <p style="margin-top:12px"><a href="#research">Watch a simulated run below ↓</a></p>
+    </div>
+  </div>
+
+  <div class="card calc">
+    <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:baseline">
+      <b>What could a rules-first review save? Try your own numbers.</b>
+      <span class="label-tag">Example inputs, adjust them</span>
+    </div>
+    <div class="calc-grid">
+      <label for="cN">Requests per week<input id="cN" type="number" min="0" max="100000" step="1" value="50" inputmode="numeric"></label>
+      <label for="cM">Minutes to review one by hand<input id="cM" type="number" min="0" max="600" step="1" value="20" inputmode="numeric"></label>
+      <label for="cS">Share the rules settle (%)<input id="cS" type="number" min="0" max="100" step="1" value="50" inputmode="numeric"></label>
+      <div class="calc-out" aria-live="polite"><b id="cOut">—</b><span id="cSub">hours a week no longer spent on clear cases</span></div>
+    </div>
+    <p class="note" style="margin:10px 0 0">A simple illustration: requests × minutes × share settled by the rules. These are not figures from the real project.</p>
+  </div>
+</div></section>
+
+<!-- rules -->
+<section id="rules"><div class="wrap">
+  <div class="eyebrow">2 · The requirements I wrote</div>
+  <h2>A scoring model, not a single yes or no</h2>
+  <p class="lead">The accounting question is whether a payment to a partner is a <b>price reduction to someone who buys from us</b> (contra revenue) or <b>payment for a distinct service we receive</b> (expense). No single data point answers it, so each criterion adds weight to one side, and the request is only settled when one side clearly wins.</p>
+  <p style="margin-top:12px"><span class="label-tag">Simplified illustrative rules, not the production logic</span></p>
+
+  <h3 style="margin:26px 0 4px">Order of evaluation</h3>
+  <ol class="flow" id="flow">
+    <li><span class="rn">1</span><span>No program ID on the request: it can't be traced to an approved program</span><span class="chip">Investigate</span></li>
+    <li><span class="rn">2</span><span>Score the five weighted criteria below. A "don't know" answer adds nothing to either side</span><span class="chip">Score</span></li>
+    <li><span class="rn">3</span><span>One side leads by at least <b>4 points</b>: that side's treatment is applied</span><span class="chip">Settled</span></li>
+    <li><span class="rn">4</span><span>The lead is smaller than 4 points: the evidence is too close to call</span><span class="chip">Investigate</span></li>
+  </ol>
+
+  <h3 style="margin:26px 0 10px">The weighted criteria</h3>
+  <div class="card tbl-wrap">
+  <table class="mx">
+    <thead><tr><th scope="col">Criterion</th><th scope="col">If yes</th><th scope="col">If no</th><th scope="col">Weight</th></tr></thead>
+    <tbody>
+      <tr><td>Program ID is present on the request</td><td>Continue to scoring</td><td class="t-inv">Investigate</td><td class="num">Gate</td></tr>
+      <tr><td>The partner resells our services to the end customer</td><td class="t-con">Contra</td><td class="t-opx">OpEx</td><td class="num">3</td></tr>
+      <tr><td>The payer on our invoices is the partner (or its parent company)</td><td class="t-con">Contra</td><td class="t-opx">OpEx</td><td class="num">5</td></tr>
+      <tr><td>The funded activity is customer-facing (workshop, event, training)</td><td class="t-opx">OpEx</td><td class="t-con">Contra</td><td class="num">2</td></tr>
+      <tr><td>There is a documented, distinct benefit we receive at fair value</td><td class="t-opx">OpEx</td><td class="t-con">Contra</td><td class="num">3</td></tr>
+      <tr><td>The partner has a direct billing agreement with us</td><td class="t-con">Contra</td><td class="t-opx">OpEx</td><td class="num">1</td></tr>
+    </tbody>
+  </table></div>
+
+  <div class="grid2" style="margin-top:18px">
+    <div class="card"><b>Why the weights differ</b>
+      <ul>
+        <li><b>The invoice payer counts most.</b> If the partner pays us, the incentive is a discount to a customer, whatever the paperwork calls it.</li>
+        <li><b>Reselling and a distinct benefit are strong signals,</b> but each can be true or false for reasons unrelated to this one request.</li>
+        <li><b>Customer-facing activity and the billing agreement are supporting signals.</b> They tip a close call but can't decide one alone.</li>
+      </ul></div>
+    <div class="card"><b>Rules I set for uncertainty</b>
+      <ul>
+        <li><b>Missing data never counts as a yes or a no.</b> It adds nothing, which makes a close call more likely, so a person sees it.</li>
+        <li><b>A minimum lead before settling.</b> Winning by one point is not good enough for an accounting entry.</li>
+        <li><b>Every result carries its reasons,</b> so a reviewer can see which criteria drove it without re-running anything.</li>
+      </ul></div>
+  </div>
+</div></section>
+
+<!-- engine -->
+<section id="try"><div class="wrap">
+  <div class="eyebrow">3 · Try the rules</div>
+  <h2>Run one fund request through the rules</h2>
+  <p class="lead">Pick a sample request, or answer the questions yourself. The result uses the simplified rules above. Every company and request here is fictional.</p>
+  <div class="presets" id="presets" role="group" aria-label="Sample fund requests"></div>
+  <div class="eng">
+    <div class="card">
+      <div class="req-head" id="reqHead"></div>
+      <form id="qform" onsubmit="return false"></form>
+    </div>
+    <div class="card" aria-live="polite" id="out"></div>
+  </div>
+</div></section>
+
+<!-- research assistant -->
+<section id="research"><div class="wrap">
+  <div class="eyebrow">4 · The research assistant</div>
+  <h2>What happens to a request the rules can't settle</h2>
+  <p class="lead">The app reads the request, decides what it still needs to know, searches for it, and writes up a recommendation with its reasons and sources. It never books anything: a reviewer approves or overrides every proposal.</p>
+  <p style="margin-top:12px"><span class="label-tag">Simulation · fictional data · no model or web search runs on this page</span></p>
+
+  <div class="sim">
+    <div class="sim-bar">
+      <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="ttl">Fund request research assistant (simulated)</span>
+      <button class="btn primary" id="runBtn" type="button">▶ Run research</button>
+      <button class="btn" id="resetBtn" type="button" disabled>Reset</button>
+    </div>
+    <div class="sim-body">
+      <aside class="sim-side" aria-label="The request being researched">
+        <div class="eyebrow" style="margin:0">Request</div>
+        <b style="font-size:15.5px">TW-REQ-0417 · Joint launch event</b>
+        <dl class="kv">
+          <dt>Paid by</dt><dd>Tidewater Cloud Services</dd>
+          <dt>Partner</dt><dd>Harborline Digital</dd>
+          <dt>End customer</dt><dd>Seagrass Outfitters</dd>
+          <dt>Activity</dt><dd>Co-branded launch event for the customer's staff</dd>
+          <dt>Amount</dt><dd>$18,000 (fictional)</dd>
+          <dt>Program ID</dt><dd>PRG-DEMO-22</dd>
+          <dt>Invoice payer</dt><dd>HLD Holdings LLC</dd>
+        </dl>
+        <div class="rulebox"><b>Rules result: Investigate.</b> Contra 3, OpEx 5, a lead of 2. The payer name doesn't match the partner, so the strongest criterion couldn't be answered.</div>
+      </aside>
+      <div class="sim-main">
+        <ol class="stepper" id="stepper" aria-label="Research steps">
+          <li><b>1 · Read</b>the request</li>
+          <li><b>2 · Plan</b>open questions</li>
+          <li><b>3 · Search</b>public sources</li>
+          <li><b>4 · Weigh</b>the evidence</li>
+          <li><b>5 · Propose</b>a treatment</li>
+        </ol>
+        <div class="log" id="log" role="log" aria-label="Research log" tabindex="0"><div class="ln l-dim">Press "Run research" to start the simulation.</div></div>
+        <div>
+          <div class="eyebrow" style="margin:0 0 6px">Evidence found</div>
+          <div class="evid" id="evid"><div class="empty" style="grid-column:1/-1">Evidence cards appear here as the search runs.</div></div>
+        </div>
+        <div id="recoBox" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+  <p class="note" style="margin-top:8px">Every company, website, document and amount in this simulation is made up. The steps mirror how the real app works, in general terms.</p>
+</div></section>
+
+<!-- testing -->
+<section id="testing"><div class="wrap">
+  <div class="eyebrow">5 · Testing</div>
+  <h2>How I tested the logic</h2>
+  <p class="lead">Before the rules replaced the manual review, I ran them alongside it, compared the answers request by request, and treated every disagreement as a question to answer, either about the rules or about the old decision.</p>
+  <div class="grid4 tiles" style="margin-top:18px">
+    <div class="tile"><div class="ic" aria-hidden="true">A</div><b>Side-by-side runs</b><span>The same requests through the rules and the manual review, compared line by line.</span></div>
+    <div class="tile"><div class="ic" aria-hidden="true">B</div><b>Every disagreement traced</b><span>Followed up with the people who knew the partner before changing anything.</span></div>
+    <div class="tile"><div class="ic" aria-hidden="true">C</div><b>Edge-case scenarios</b><span>Wrote scenarios for the awkward cases and checked each one gave the expected result.</span></div>
+    <div class="tile"><div class="ic" aria-hidden="true">D</div><b>Spot checks of the app</b><span>Read the app's reasons and sources, not just its answer, before approving.</span></div>
+  </div>
+  <div class="grid2" style="margin-top:18px">
+    <div class="card"><b>The kinds of cases testing surfaced</b>
+      <div class="pat">
+        <div><b>One group, several names</b>The payer and the partner belong to the same group but trade under different names, so a simple name match misses it.</div>
+        <div><b>A partner paying for its customer</b>The partner settles the customer's invoices, which makes it the buyer even when the customer uses the service.</div>
+        <div><b>A real service, at a real price</b>The partner delivered something we would otherwise have bought elsewhere, which points to an expense.</div>
+        <div><b>Thin paperwork</b>The request leaves out the facts the rules need, so the right answer is to ask, not to guess.</div>
+      </div></div>
+    <div class="card"><b>Design decisions that came out of it</b>
+      <ul>
+        <li><b>Check the payer's parent company,</b> not just the name on the invoice. This is the first thing the research app looks up.</li>
+        <li><b>Keep a minimum winning margin.</b> Close calls go to a person, even when the rules lean one way.</li>
+        <li><b>Store every reviewed decision,</b> so the same partner and customer pair is never researched twice.</li>
+        <li><b>Ask the app for sources, not just answers.</b> The reviewer approves the reasoning, not a label.</li>
+      </ul></div>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">
+  <p>Demo data is fictional. Work projects are described in general terms. © 2026 Emma Chang</p>
+</div></footer>
+
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+
+  /* theme toggle, shared with the home page */
+  var root = document.documentElement, themeBtn = $("themeBtn");
+  var modes = ["auto", "light", "dark"], labels = { auto: "◐ Auto", light: "☀︎ Light", dark: "☾ Dark" };
+  var mode = "auto";
+  try { mode = localStorage.getItem("portfolio-theme") || "auto"; } catch (e) {}
+  if (modes.indexOf(mode) < 0) mode = "auto";
+  function applyTheme() { if (mode === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", mode); themeBtn.textContent = labels[mode]; }
+  themeBtn.addEventListener("click", function () { mode = modes[(modes.indexOf(mode) + 1) % 3]; try { localStorage.setItem("portfolio-theme", mode); } catch (e) {} applyTheme(); });
+  applyTheme();
+
+  /* savings calculator with user inputs */
+  function calc() {
+    var n = Math.max(0, +$("cN").value || 0), m = Math.max(0, +$("cM").value || 0), s = Math.min(100, Math.max(0, +$("cS").value || 0));
+    var hrs = n * m * s / 100 / 60;
+    $("cOut").textContent = (hrs >= 10 ? Math.round(hrs) : hrs.toFixed(1)) + " h";
+  }
+  ["cN", "cM", "cS"].forEach(function (id) { $(id).addEventListener("input", calc); });
+  calc();
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;" }[c]; }); }
+
+  /* simplified illustrative criteria: side = treatment a "yes" points to */
+  var CRIT = [
+    { id: "res", text: "Partner resells our services to the end customer", yes: "Contra", w: 3 },
+    { id: "pay", text: "Invoice payer is the partner or its parent", yes: "Contra", w: 5 },
+    { id: "cf", text: "Funded activity is customer-facing", yes: "OpEx", w: 2 },
+    { id: "ben", text: "Documented, distinct benefit received at fair value", yes: "OpEx", w: 3 },
+    { id: "bill", text: "Partner has a direct billing agreement with us", yes: "Contra", w: 1 }
+  ];
+  var MARGIN = 4;
+  var PRESETS = [
+    { name: "Northwind · customer workshop", partner: "Northwind Integrators", act: "Hands-on workshop for a customer's engineers",
+      v: { prog: "y", res: "n", pay: "n", cf: "y", ben: "y", bill: "n" } },
+    { name: "Bluefin · resale rebate", partner: "Bluefin Partners", act: "Year-end rebate on services the partner resold",
+      v: { prog: "y", res: "y", pay: "y", cf: "n", ben: "n", bill: "y" } },
+    { name: "Harborline · launch event", partner: "Harborline Digital", act: "Co-branded launch event, payer name unclear",
+      v: { prog: "y", res: "y", pay: "u", cf: "y", ben: "y", bill: "u" } },
+    { name: "Kestrel · no program ID", partner: "Kestrel Analytics", act: "Marketing request submitted without a program ID",
+      v: { prog: "n", res: "n", pay: "n", cf: "y", ben: "u", bill: "n" } }
+  ];
+
+  /* build the question form */
+  var form = $("qform"), html = "";
+  function seg(name, opts) {
+    var s = "<div class='seg'>";
+    opts.forEach(function (o) { s += "<label><input type='radio' name='" + name + "' value='" + o[0] + "'>" + o[1] + "</label>"; });
+    return s + "</div>";
+  }
+  html += "<fieldset class='q'><legend>Program ID present on the request<span class='w'>Gate: without it, the request goes to Investigate</span></legend>" + seg("prog", [["y", "Yes"], ["n", "No"]]) + "</fieldset>";
+  CRIT.forEach(function (c) {
+    html += "<fieldset class='q'><legend>" + esc(c.text) + "<span class='w'>Yes points to " + c.yes + " · weight " + c.w + "</span></legend>" + seg(c.id, [["y", "Yes"], ["n", "No"], ["u", "Don't know"]]) + "</fieldset>";
+  });
+  form.innerHTML = html;
+
+  var current = null;
+  function set(v) { for (var k in v) { var r = form.querySelector("input[name='" + k + "'][value='" + v[k] + "']"); if (r) r.checked = true; } }
+  function read() { var v = {}; ["prog"].concat(CRIT.reduce(function (a, c) { a.push(c.id); return a; }, [])).forEach(function (k) { var r = form.querySelector("input[name='" + k + "']:checked"); v[k] = r ? r.value : "u"; }); return v; }
+  function other(t) { return t === "Contra" ? "OpEx" : "Contra"; }
+
+  function evaluate(v) {
+    if (v.prog !== "y") return { final: "Investigate", step: 1, rows: null, con: 0, opx: 0, why: "There is no program ID, so the request can't be traced to an approved program. A person checks it before any scoring." };
+    var con = 0, opx = 0, rows = [], unknown = [];
+    CRIT.forEach(function (c) {
+      var a = v[c.id], side = a === "y" ? c.yes : a === "n" ? other(c.yes) : null;
+      if (side === "Contra") con += c.w; else if (side === "OpEx") opx += c.w; else unknown.push(c);
+      rows.push({ c: c, a: a, side: side });
+    });
+    var lead = Math.abs(con - opx), final, why, step;
+    if (lead >= MARGIN) {
+      final = con > opx ? "Contra revenue" : "OpEx"; step = 3;
+      var drivers = rows.filter(function (r) { return r.side && (r.side === "Contra") === (con > opx); }).sort(function (a, b) { return b.c.w - a.c.w; });
+      why = "The " + (con > opx ? "contra" : "expense") + " side leads by " + lead + " points, which clears the " + MARGIN + "-point margin. The biggest driver: " + drivers[0].c.text.toLowerCase() + ".";
+    } else {
+      final = "Investigate"; step = 4;
+      why = "The lead is only " + lead + (lead === 1 ? " point" : " points") + ", under the " + MARGIN + "-point margin, so a person decides.";
+      if (unknown.length) why += " Unanswered: " + unknown.reduce(function (a, c) { a.push(c.text.toLowerCase()); return a; }, []).join("; ") + ". Researching these could settle it.";
+    }
+    return { final: final, step: step, rows: rows, con: con, opx: opx, lead: lead, why: why };
+  }
+
+  function tone(t) { return t === "Contra revenue" || t === "Contra" ? "var(--b)" : t === "OpEx" ? "var(--a)" : "var(--warn)"; }
+  var TOTAL = CRIT.reduce(function (s, c) { return s + c.w; }, 0);
+
+  function render() {
+    var v = read(), r = evaluate(v), h = "";
+    var p = current != null ? PRESETS[current] : null;
+    $("reqHead").innerHTML = p ? "<b>" + esc(p.partner) + "</b> · " + esc(p.act) + "<br><span class='muted'>Paid by Tidewater Cloud Services · fictional sample</span>" : "<b>Your own request</b> · answer the questions below";
+    h += "<div class='eyebrow' style='margin:0'>Treatment</div><div class='verdict' style='color:" + tone(r.final) + "'>" + r.final + "</div>";
+    var half = 50, scale = 50 / TOTAL, diff = r.opx - r.con;
+    var left = diff >= 0 ? half : half + diff * scale, width = Math.abs(diff) * scale;
+    var zl = half - MARGIN * scale, zw = 2 * MARGIN * scale;
+    h += "<div class='balance' role='img' aria-label='Score balance: contra " + r.con + ", OpEx " + r.opx + "'><div class='lbls'><span>← Contra revenue</span><span>OpEx →</span></div><div class='track'><div class='zone' style='left:" + (zl + 0.0001).toFixed(2) + "%;width:" + zw.toFixed(2) + "%'></div><div class='fill' style='left:" + left.toFixed(2) + "%;width:" + Math.max(width, 0.6).toFixed(2) + "%;background:" + (r.step === 1 ? "var(--axis)" : diff > 0 ? "var(--a)" : diff < 0 ? "var(--b)" : "var(--axis)") + "'></div><div class='mid'></div></div><div class='note' style='margin-top:4px'>Shaded band: a lead under " + MARGIN + " points goes to Investigate.</div></div>";
+    h += "<div class='scores'><span>Contra score <b class='t-con'>" + r.con + "</b></span><span>OpEx score <b class='t-opx'>" + r.opx + "</b></span>" + (r.rows ? "<span>Lead <b>" + r.lead + "</b></span>" : "") + "</div>";
+    if (r.rows) {
+      h += "<table class='mx' style='margin-top:12px'><thead><tr><th scope='col'>Criterion</th><th scope='col'>Answer</th><th scope='col'>Adds</th></tr></thead><tbody>";
+      r.rows.forEach(function (x) {
+        var ans = x.a === "y" ? "Yes" : x.a === "n" ? "No" : "Don't know";
+        var add = x.side ? "<span class='" + (x.side === "Contra" ? "t-con" : "t-opx") + "'>+" + x.c.w + " " + x.side + "</span>" : "<span class='muted'>0</span>";
+        h += "<tr><td>" + esc(x.c.text) + "</td><td>" + ans + "</td><td class='num'>" + add + "</td></tr>";
+      });
+      h += "</tbody></table>";
+    } else h += "<p class='muted' style='margin-top:12px'>Stopped at the gate, so the weighted criteria are not scored.</p>";
+    h += "<div class='why'><b>Why:</b> " + esc(r.why) + "</div>";
+    $("out").innerHTML = h;
+    document.querySelectorAll("#flow li").forEach(function (li, i) { li.className = i + 1 === r.step ? "fired" : (r.step === 1 && i > 0) ? "unreached" : ""; });
+  }
+
+  var pbox = $("presets");
+  PRESETS.forEach(function (p, i) {
+    var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.textContent = p.name; b.setAttribute("aria-pressed", "false");
+    b.addEventListener("click", function () { current = i; set(p.v); pbox.querySelectorAll(".btn").forEach(function (x) { x.setAttribute("aria-pressed", String(x === b)); }); render(); });
+    pbox.appendChild(b);
+  });
+  form.addEventListener("change", function () { if (current != null) { current = null; pbox.querySelectorAll(".btn").forEach(function (x) { x.setAttribute("aria-pressed", "false"); }); } render(); });
+  pbox.firstChild.click();
+})();
+</script>
+
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  var reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  var log = $("log"), evid = $("evid"), recoBox = $("recoBox"), runBtn = $("runBtn"), resetBtn = $("resetBtn");
+  var steps = document.querySelectorAll("#stepper li");
+  var timers = [];
+
+  /* the scripted, fictional research run */
+  var SCRIPT = [
+    { s: 0, t: "l-acc", x: "› read request TW-REQ-0417" },
+    { s: 0, t: "l-dim", x: "  partner: Harborline Digital · customer: Seagrass Outfitters" },
+    { s: 0, t: "l-dim", x: "  rules result: Investigate (contra 3, OpEx 5, lead 2)" },
+    { s: 1, t: "l-acc", x: "› open questions" },
+    { s: 1, t: "", x: "  1. Is HLD Holdings LLC part of Harborline Digital?" },
+    { s: 1, t: "", x: "  2. Does Harborline resell to Seagrass, or only advise?" },
+    { s: 1, t: "", x: "  3. Did we receive a distinct service from the event?" },
+    { s: 2, t: "l-acc", x: "› search \"HLD Holdings LLC\" Harborline Digital" },
+    { s: 2, t: "l-ok", x: "  found: business registry record (fictional)", ev: 0 },
+    { s: 2, t: "l-acc", x: "› search Harborline Digital Seagrass Outfitters" },
+    { s: 2, t: "l-ok", x: "  found: partner directory listing (fictional)", ev: 1 },
+    { s: 2, t: "l-acc", x: "› read attached event agenda and invoice" },
+    { s: 2, t: "l-warn", x: "  found: agenda lists customer staff only, no deliverable to us", ev: 2 },
+    { s: 3, t: "l-acc", x: "› re-score with the new answers" },
+    { s: 3, t: "l-or", x: "  +5 contra · payer is the partner's parent" },
+    { s: 3, t: "l-or", x: "  +3 contra · partner resells to the customer" },
+    { s: 3, t: "l-or", x: "  +3 contra · no distinct benefit to us" },
+    { s: 3, t: "l-dim", x: "  +2 OpEx   · customer-facing activity" },
+    { s: 3, t: "l-dim", x: "  totals: contra 11, OpEx 2, lead 9" },
+    { s: 4, t: "l-ok", x: "› proposal ready: Contra revenue · needs reviewer sign-off", reco: true }
+  ];
+  var EVID = [
+    { src: "registry.example/hld-holdings", h: "HLD Holdings LLC is Harborline's parent", d: "The registry lists Harborline Digital as a wholly owned subsidiary of HLD Holdings LLC.", p: "con", pt: "Payer matches partner · Contra" },
+    { src: "partners.example/harborline", h: "Harborline resells to Seagrass", d: "The listing names Seagrass Outfitters as a customer Harborline bills for cloud services.", p: "con", pt: "Partner resells · Contra" },
+    { src: "attachment: event-agenda.pdf", h: "No separate service delivered to us", d: "The event trained the customer's staff. Nothing in it is a service we would otherwise buy.", p: "con", pt: "No distinct benefit · Contra" }
+  ];
+
+  function stepState(i) { steps.forEach(function (li, k) { li.className = k < i ? "done" : k === i ? "run" : ""; }); }
+  function line(cls, text) { var d = document.createElement("div"); d.className = "ln " + cls; d.textContent = text; log.appendChild(d); log.scrollTop = log.scrollHeight; }
+  function card(e) {
+    if (evid.querySelector(".empty")) evid.innerHTML = "";
+    var d = document.createElement("div"); d.className = "ev";
+    d.innerHTML = "<div class='src'></div><b></b><div></div><span class='pts " + e.p + "'></span>";
+    d.children[0].textContent = e.src; d.children[1].textContent = e.h; d.children[2].textContent = e.d; d.children[3].textContent = e.pt;
+    evid.appendChild(d);
+  }
+
+  function showReco() {
+    recoBox.innerHTML =
+      "<div class='reco'><div class='top'><span class='eyebrow' style='margin:0'>Proposed treatment</span><b>Contra revenue</b><span class='note'>Confidence: medium · simulated</span></div>" +
+      "<ol><li>The invoice payer, HLD Holdings LLC, is Harborline Digital's parent, so the partner is the one buying from us.</li>" +
+      "<li>Harborline resells our services to Seagrass Outfitters, so the payment works like a price concession on that resale.</li>" +
+      "<li>The event was customer-facing, but we didn't receive a distinct service at fair value in return.</li></ol>" +
+      "<p class='note' style='margin:8px 0 0'>Sources: the three evidence cards above. The rules now give contra 11, OpEx 2, a lead of 9.</p>" +
+      "<div class='signoff'><div class='eyebrow' style='margin:0 0 6px'>Reviewer sign-off</div><div class='row'>" +
+      "<button class='btn primary' type='button' id='approveBtn'>✓ Approve</button><button class='btn' type='button' id='overrideBtn' aria-expanded='false' aria-controls='ovrForm'>Override…</button></div>" +
+      "<div id='ovrForm' hidden><div class='ovr'><label for='ovrSel'>New treatment<select id='ovrSel'><option>OpEx</option><option>Investigate further</option></select></label>" +
+      "<label for='ovrWhy'>Reason (required)<textarea id='ovrWhy' rows='2' placeholder='e.g. The partner also delivered a paid assessment to us'></textarea></label></div>" +
+      "<div class='row' style='margin-top:8px'><button class='btn dark' type='button' id='ovrSave'>Save override</button><span class='err' id='ovrErr' role='alert'></span></div></div>" +
+      "<div id='decided' aria-live='polite'></div></div></div>";
+    $("approveBtn").addEventListener("click", function () { decide("Approved", "Contra revenue", "Reviewer agreed with the proposal and its sources."); });
+    $("overrideBtn").addEventListener("click", function () { var f = $("ovrForm"); f.hidden = !f.hidden; this.setAttribute("aria-expanded", String(!f.hidden)); if (!f.hidden) $("ovrWhy").focus(); });
+    $("ovrSave").addEventListener("click", function () {
+      var why = $("ovrWhy").value.trim();
+      if (!why) { $("ovrErr").textContent = "Add a reason so the decision can be audited."; $("ovrWhy").focus(); return; }
+      decide("Overridden", $("ovrSel").value, why);
+    });
+  }
+  function decide(kind, treatment, why) {
+    ["approveBtn", "overrideBtn"].forEach(function (id) { $(id).disabled = true; });
+    var f = $("ovrForm"); if (f) f.hidden = true;
+    var d = $("decided"); d.className = "decided";
+    d.innerHTML = "<b></b> · treatment recorded as <strong></strong>.<br><span class='ink2'></span><br><span class='note'>Saved to the decision history, so a repeat request for this partner and customer reuses it. (Simulated: nothing is saved.)</span>";
+    d.children[0].textContent = kind; d.children[1].textContent = treatment; d.children[3].textContent = "Reason: " + why;
+  }
+
+  function reset() {
+    timers.forEach(clearTimeout); timers = [];
+    log.innerHTML = "<div class='ln l-dim'>Press \"Run research\" to start the simulation.</div>";
+    evid.innerHTML = "<div class='empty' style='grid-column:1/-1'>Evidence cards appear here as the search runs.</div>";
+    recoBox.innerHTML = ""; stepState(-1);
+    runBtn.disabled = false; runBtn.textContent = "▶ Run research"; resetBtn.disabled = true;
+  }
+
+  function run() {
+    reset(); log.innerHTML = ""; runBtn.disabled = true; runBtn.textContent = "Researching…"; resetBtn.disabled = false;
+    var t = 0, gap = reduced ? 0 : 420;
+    SCRIPT.forEach(function (it, i) {
+      t += (i > 0 && SCRIPT[i - 1].s !== it.s) ? gap * 2 : gap;
+      timers.push(setTimeout(function () {
+        stepState(it.s); line(it.t, it.x);
+        if (it.ev != null) card(EVID[it.ev]);
+        if (it.reco) { steps.forEach(function (li) { li.className = "done"; }); showReco(); runBtn.textContent = "Done"; }
+      }, t));
+    });
+  }
+  runBtn.addEventListener("click", run);
+  resetBtn.addEventListener("click", reset);
+})();
+</script>
+</body>
+</html>

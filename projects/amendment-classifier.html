@@ -1,0 +1,1325 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contract Amendment Classifier · Emma Chang</title>
+<meta name="description" content="A Claude Code skill that reads each signed contract amendment in memory and decides whether it changes the committed value or the term.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f1; --surface: #fcfcfb; --surface-2: #f0f0ec;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #77756f;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,.10);
+  --a: #2a78d6; --a-soft: #e4effc; --b: #c9541f; --b-soft: #fdeae1;
+  --n: #898781; --n-soft: #ebeae5; --good: #0ca30c; --good-text: #006300;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #242422;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a988f;
+    --grid: #2c2c2a; --axis: #4a4a46; --border: rgba(255,255,255,.10);
+    --a: #3987e5; --a-soft: #15253a; --b: #e2703f; --b-soft: #36200f;
+    --n-soft: #2a2a27; --good-text: #2fc12f;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --surface-2: #242422;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #9a988f;
+  --grid: #2c2c2a; --axis: #4a4a46; --border: rgba(255,255,255,.10);
+  --a: #3987e5; --a-soft: #15253a; --b: #e2703f; --b-soft: #36200f;
+  --n-soft: #2a2a27; --good-text: #2fc12f;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--a); }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .86em; }
+code { background: var(--surface-2); padding: .08em .35em; border-radius: 5px; overflow-wrap: anywhere; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+@media (max-width: 560px) { .wrap { padding: 0 16px; } }
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+p { margin: .5em 0; }
+.muted { color: var(--muted); } .ink2 { color: var(--ink-2); }
+small { font-size: .82em; }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* top bar */
+.topbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--page) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.topbar .wrap { display: flex; align-items: center; gap: 14px; height: 54px; }
+.back { font-size: 13.5px; text-decoration: none; color: var(--ink-2); white-space: nowrap; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; }
+.back:hover { color: var(--ink); background: var(--surface-2); }
+.topbar b { font-size: 14px; white-space: nowrap; }
+.topbar nav { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.topbar nav a { color: var(--ink-2); text-decoration: none; font-size: 13.5px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.topbar nav a:hover, .topbar nav a.on { background: var(--surface-2); color: var(--ink); }
+.theme-btn { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; white-space: nowrap; margin-left: auto; }
+@media (max-width: 900px) { .topbar b { display: none; } }
+@media (max-width: 640px) { .topbar nav { display: none; } }
+
+section { padding: 56px 0 8px; scroll-margin-top: 60px; }
+.eyebrow { font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+h2 { font-size: 30px; letter-spacing: -.01em; margin-bottom: 10px; }
+.lead { font-size: 18px; color: var(--ink-2); max-width: 760px; }
+@media (max-width: 560px) { h2 { font-size: 25px; } .lead { font-size: 16.5px; } }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 22px; }
+@media (max-width: 560px) { .card { padding: 16px; } }
+.grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 18px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: minmax(0, 1fr); } }
+
+/* hero */
+.hero { padding: 64px 0 20px; }
+.hero h1 { font-size: 44px; letter-spacing: -.02em; max-width: 880px; }
+.hero h1 em { font-style: normal; color: var(--a); }
+@media (max-width: 560px) { .hero { padding-top: 40px; } .hero h1 { font-size: 32px; } }
+.hero .lead { margin-top: 14px; }
+.prompt { margin-top: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; color: var(--ink-2); max-width: 820px; box-shadow: var(--shadow); overflow-wrap: anywhere; }
+.prompt::before { content: "› "; color: var(--a); font-weight: 700; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 18px; }
+.chips span { font-size: 13px; padding: 4px 11px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border); color: var(--ink-2); }
+
+/* calculator */
+.ctrl { margin: 14px 0; }
+.ctrl label { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); margin-bottom: 4px; }
+.ctrl label b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--a); }
+.assume { font-size: 12.5px; color: var(--muted); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.bigout { display: flex; gap: 22px; flex-wrap: wrap; margin: 6px 0 14px; }
+.bigout div { min-width: 120px; }
+.bigout .v { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bigout .l { font-size: 12.5px; color: var(--muted); }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin-top: 6px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.example-tag { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--b); background: var(--b-soft); border-radius: 999px; padding: 2px 9px; }
+
+/* buttons, tabs, chips */
+.btnrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.btn { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn:hover { background: var(--surface-2); }
+.btn.primary { background: var(--a); border-color: var(--a); color: #fff; }
+.btn.primary:hover { filter: brightness(1.07); }
+.btn:disabled { opacity: .4; cursor: default; }
+.tabs { display: flex; gap: 6px; flex-wrap: wrap; margin: 20px 0 14px; }
+.tab { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.tab[aria-selected=true], .tab[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.panel[hidden] { display: none; }
+.chip { display: inline-block; font-size: 13px; font-weight: 700; padding: 4px 10px; border-radius: 999px; background: var(--n-soft); color: var(--ink-2); }
+.chip.yes { background: var(--b-soft); color: var(--b); }
+.chip.no { background: color-mix(in srgb, var(--a) 14%, transparent); color: var(--a); }
+.cell { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 13px; font-family: ui-monospace, Menlo, monospace; }
+.cell.fill { background: #fff35c; color: #0b0b0b; }
+table { width: 100%; border-collapse: collapse; font-size: 14px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--grid); }
+th { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 600; }
+.tscroll { overflow-x: auto; }
+.radios { display: flex; flex-direction: column; gap: 6px; }
+.radios label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--border); cursor: pointer; background: var(--surface); }
+.radios label:has(input:checked) { border-color: var(--a); background: var(--a-soft); }
+
+/* architecture */
+.arch { width: 100%; height: auto; display: block; }
+.arch text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.archscroll { overflow-x: auto; }
+.archscroll .arch { min-width: 760px; }
+.node { cursor: pointer; }
+.node:hover rect:first-of-type, .node:focus rect:first-of-type { stroke: var(--a); stroke-width: 2; }
+.node:focus { outline: none; }
+.guard { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 16px; }
+@media (max-width: 700px) { .guard { grid-template-columns: 1fr; } }
+.guard div { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+.guard b { display: block; font-size: 14px; }
+.guard span { color: var(--ink-2); font-size: 13.5px; }
+
+/* steps */
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 10px; margin-top: 22px; }
+@media (max-width: 860px) { .steps { grid-template-columns: 1fr; } }
+.step { font: inherit; text-align: left; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; cursor: pointer; transition: border-color .15s, transform .15s; }
+.step:hover { transform: translateY(-1px); }
+.step .n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); font-size: 12.5px; font-weight: 700; margin-bottom: 8px; }
+.step b { display: block; font-size: 14.5px; }
+.step small { color: var(--muted); }
+.step.on { border-color: var(--a); box-shadow: 0 0 0 3px var(--a-soft); }
+.step.on .n { background: var(--a); color: #fff; }
+.step.done .n { background: var(--good); color: #fff; }
+.detail { margin-top: 14px; min-height: 170px; }
+.detail h3 { font-size: 18px; margin-bottom: 6px; }
+.detail ul { margin: 8px 0 0; padding-left: 20px; color: var(--ink-2); }
+.detail li { margin: 4px 0; }
+
+#tip { position: fixed; z-index: 50; max-width: 300px; background: var(--ink); color: var(--page); font-size: 13px; padding: 8px 10px; border-radius: 8px; pointer-events: none; opacity: 0; transition: opacity .12s; }
+#tip.on { opacity: 1; }
+footer { padding: 34px 0 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); margin-top: 48px; }
+
+/* ---------- demo ---------- */
+.pick { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+.pick .pc { font: inherit; font-size: 13.5px; padding: 7px 14px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.pick .pc[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.pick .pc small { opacity: .75; }
+.pick .sp { flex: 1; }
+@media (max-width: 560px) { .pick .sp { flex-basis: 100%; height: 0; } }
+
+.cterm { margin-top: 12px; background: #0f1115; color: #d7dae0; border-radius: 14px; overflow: hidden; border: 1px solid rgba(255,255,255,.08); box-shadow: var(--shadow); }
+.ct-bar { display: flex; align-items: center; gap: 7px; padding: 9px 14px; background: #1a1d23; font: 12.5px ui-monospace, Menlo, monospace; color: #8b919c; white-space: nowrap; overflow: hidden; }
+.ct-bar i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; flex: none; } .ct-bar span { margin-left: 8px; overflow: hidden; text-overflow: ellipsis; }
+.ct-body { padding: 12px 16px; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; height: 260px; overflow-y: auto; }
+.ct-l { white-space: pre-wrap; overflow-wrap: anywhere; } .ct-l.dim { color: #8b919c; } .ct-l.you { color: #fff; font-weight: 700; } .ct-l.tool { color: #e5e7eb; } .ct-l.tool b { color: #6aa8ff; }
+.ct-l.res { color: #9aa0aa; padding-left: 18px; } .ct-l.think { color: #c4a5ff; } .ct-l.out { color: #f3f4f6; } .ct-l.out b { color: #fff; }
+.ct-l.hd { color: #fff; font-weight: 800; margin-top: 6px; } .ct-l .y { color: #ff9a6b; font-weight: 700; } .ct-l .n { color: #7cb8ff; font-weight: 700; }
+.ct-l .path { color: #fde68a; }
+
+.ccx { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 14px; margin-top: 12px; align-items: stretch; }
+@media (max-width: 980px) { .ccx { grid-template-columns: minmax(0, 1fr); } }
+.bwin { border-radius: 14px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--surface); display: flex; flex-direction: column; }
+.bw-tabs { display: flex; align-items: flex-end; gap: 2px; padding: 8px 10px 0; background: #dee1e6; flex-wrap: wrap; }
+.bw-ctl { display: flex; gap: 6px; padding: 0 10px 9px 2px; } .bw-ctl i { width: 11px; height: 11px; border-radius: 50%; display: inline-block; }
+.bw-tab { display: flex; align-items: center; gap: 7px; white-space: nowrap; font: 12px system-ui, sans-serif; padding: 7px 14px; border-radius: 9px 9px 0 0; color: #3c4043; background: #fff; font-weight: 600; }
+.fav { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 4px; background: #0e5a63; color: #bff3ea; font: 800 9px system-ui; }
+.auto { margin: 0 0 6px auto; display: inline-flex; align-items: center; gap: 7px; font: 700 11px system-ui, sans-serif; color: #5b21b6; background: #ede9fe; border: 1px solid #c4b5fd; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+.auto .dot { width: 8px; height: 8px; border-radius: 50%; background: #a78bfa; } .auto.live .dot { background: #16a34a; animation: blink 1s infinite; }
+@keyframes blink { 50% { opacity: .25; } }
+.bw-bar { display: flex; align-items: center; gap: 10px; padding: 6px 10px; background: #fff; border-bottom: 1px solid #e3e3e3; }
+.bw-nav { color: #5f6368; font-size: 13px; letter-spacing: 4px; }
+.b-url { flex: 1; min-width: 0; font: 12.5px system-ui, sans-serif; background: #f1f3f4; color: #202124; padding: 6px 12px; border-radius: 999px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vault { background: #f2f5f4; color: #15201e; font: 13px/1.45 system-ui, sans-serif; flex: 1; display: flex; flex-direction: column; min-height: 560px; }
+.v-top { display: flex; gap: 18px; align-items: center; background: #0e3b40; color: #cfe3e0; padding: 0 16px; height: 40px; font-size: 13px; overflow: hidden; white-space: nowrap; }
+.v-top b { color: #fff; font-size: 14.5px; margin-right: 6px; } .v-top .on { color: #fff; border-bottom: 2px solid #5fd3c0; padding: 10px 0 8px; }
+.v-body { flex: 1; padding: 14px; overflow: auto; max-height: 600px; }
+.v-search { display: grid; grid-template-columns: 180px minmax(0, 1fr); gap: 12px; }
+@media (max-width: 560px) { .v-search { grid-template-columns: minmax(0, 1fr); } .v-top span:not(.on) { display: none; } }
+.v-filters { background: #fff; border-radius: 8px; padding: 10px 12px; font-size: 12px; color: #3f4d4b; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.v-filters b { display: block; font-size: 12.5px; color: #15201e; margin: 8px 0 4px; }
+.v-kw { border: 2px solid #8a9997; border-radius: 6px; padding: 5px 8px; font: 12.5px ui-monospace, Menlo, monospace; background: #fff; min-height: 30px; }
+.v-kw.focus { border-color: #0f7b83; box-shadow: 0 0 0 2px rgba(15,123,131,.2); }
+.v-res { background: #fff; border-radius: 8px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.v-res h4 { margin: 0 0 8px; font-size: 13.5px; }
+.v-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 14px; font-size: 12px; }
+@media (max-width: 560px) { .v-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.v-grid span { display: block; color: #5a6664; font-size: 11px; }
+.v-grid div { padding: 3px 4px; border-radius: 4px; overflow-wrap: anywhere; }
+.v-docs { margin-top: 10px; border-top: 1px solid #e3e9e8; padding-top: 8px; font-size: 12px; }
+.v-docs div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 6px; border-radius: 4px; }
+.v-docs .signed { font-weight: 700; }
+.xmark { outline: 2px solid #e0a100; outline-offset: 1px; background: rgba(224,161,0,.14); }
+.viewer { display: flex; flex-direction: column; gap: 12px; }
+.vbar { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #fff; border-radius: 8px; padding: 8px 12px; font-size: 12.5px; box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+.vbar b { font-size: 13px; } .vbar .mem { font: 11px ui-monospace, Menlo, monospace; color: #037f0c; background: #e9f7ec; padding: 2px 8px; border-radius: 999px; }
+.pg { background: #fff; color: #1b1b1b; border-radius: 3px; box-shadow: 0 1px 3px rgba(0,0,0,.18); padding: 22px 28px 26px; font: 12.5px/1.55 Georgia, "Times New Roman", serif; position: relative; }
+@media (max-width: 560px) { .pg { padding: 16px 16px 18px; } }
+.pg .ph { display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; font: 10.5px ui-monospace, Menlo, monospace; color: #6b6b6b; margin-bottom: 10px; }
+.pg h5 { text-align: center; font-size: 13.5px; margin: 6px 0 10px; letter-spacing: .02em; }
+.pg p { margin: 0 0 8px; }
+.pg .sig { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 24px; font-size: 11.5px; color: #333; border-top: 1px solid #ddd; padding-top: 8px; margin-top: 10px; }
+.pg .sig i { color: #1d4ed8; font-family: "Brush Script MT", "Segoe Script", cursive; font-size: 15px; font-style: normal; }
+.pg .s { position: relative; padding: 4px 6px; margin: 0 -6px 8px; border-left: 3px solid transparent; border-radius: 2px; transition: background .3s, border-color .3s; }
+.pg .s.reading { background: rgba(15,123,131,.08); border-left-color: #0f7b83; }
+.pg .s.yes { background: rgba(201,84,31,.10); border-left-color: #c9541f; }
+.pg .s.no { background: rgba(42,120,214,.07); border-left-color: #2a78d6; }
+.pg .s.boil { opacity: .55; border-left-color: #bbb; }
+.pg .s .mtag { position: absolute; right: -6px; top: -10px; font: 700 10px system-ui, sans-serif; padding: 2px 7px; border-radius: 999px; color: #fff; }
+.mtag.yes { background: #c9541f; } .mtag.no { background: #2a78d6; } .mtag.boil { background: #8b877d; } .mtag.reading { background: #0f7b83; }
+.pg .pre.mark { background: rgba(224,161,0,.14); outline: 2px solid #e0a100; outline-offset: 2px; border-radius: 2px; }
+.pg mark { background: #fff3a3; color: inherit; padding: 0 2px; }
+.basepg { border: 2px dashed #b9b8ad; }
+.net { border-top: 1px solid #e3e3e3; background: #fff; color: #3c4043; }
+.net-h { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; padding: 5px 12px; font: 700 11.5px system-ui; background: #f8f9fa; border-bottom: 1px solid #eee; } .net-h .q { font-weight: 400; color: #6b7076; }
+.net-b { height: 92px; overflow: auto; font: 11px/1.7 ui-monospace, Menlo, monospace; padding: 4px 12px; }
+.net-b div { display: grid; grid-template-columns: 40px minmax(200px, 1fr) 30px 150px; gap: 8px; white-space: nowrap; } .net-b div span:nth-child(2) { overflow: hidden; text-overflow: ellipsis; }
+.net-b .m { color: #1a73e8; font-weight: 700; } .net-b .ok { color: #188038; } .net-b .mem { color: #7c3aed; }
+.bw-foot { display: flex; gap: 18px; flex-wrap: wrap; padding: 7px 12px; border-top: 1px solid var(--border); font: 12.5px system-ui, sans-serif; color: var(--ink-2); background: var(--surface); }
+.bw-foot b { color: var(--ink); }
+
+.xray { background: #0f1115; color: #d7dae0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid rgba(255,255,255,.08); display: flex; flex-direction: column; min-height: 320px; }
+.xh { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: #1a1d23; font-size: 13.5px; font-weight: 700; }
+.xh small { color: #8b919c; font-weight: 400; font-size: 12px; }
+.xv { display: inline-flex; border: 1px solid rgba(255,255,255,.18); border-radius: 8px; overflow: hidden; flex: none; }
+.xv button { font: 600 12px system-ui, sans-serif; border: 0; background: transparent; color: #aeb4be; padding: 5px 10px; cursor: pointer; }
+.xv button[aria-pressed=true] { background: #e6e8ec; color: #111; }
+.xb { padding: 12px 14px; font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; flex: 1; overflow-y: auto; max-height: 680px; }
+.xln { white-space: pre-wrap; overflow-wrap: anywhere; margin-bottom: 6px; }
+.xln .fn { color: #6aa8ff; } .xln .val { color: #4ec96b; font-weight: 700; } .xln .why { color: #9aa0aa; } .xln .warn { color: #f0b54a; } .xln .y { color: #ff9a6b; font-weight: 700; } .xln .n { color: #7cb8ff; font-weight: 700; }
+.xln.dim { color: #9aa0aa; } .xln.xstep { color: #fff; font-weight: 700; margin-top: 8px; }
+#xlog .v-plain { display: none; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; font-size: 13.5px; line-height: 1.55; }
+#xlog.plain .v-tech { display: none; } #xlog.plain .v-plain { display: inline; }
+#xlog.plain .xln { margin-bottom: 9px; }
+
+.xl { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); overflow: hidden; }
+.xl-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 14px; background: #107c41; color: #fff; font-size: 13.5px; }
+.xl-top .sp { flex: 1; }
+.xl-tools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-bottom: 1px solid var(--grid); font-size: 12.5px; color: var(--ink-2); }
+.xl-fx { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--grid); font-size: 12.5px; color: var(--ink-2); font-family: ui-monospace, Menlo, monospace; min-height: 32px; }
+.xl-fx b { color: var(--muted); font-style: italic; font-family: Georgia, serif; }
+.xl-fx span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.xl-wrap { overflow: auto; }
+.sheet { border-collapse: collapse; font-size: 12.5px; width: max-content; min-width: 100%; }
+.sheet th, .sheet td { border: 1px solid var(--grid); padding: 5px 8px; text-align: left; white-space: nowrap; height: 30px; }
+.sheet th { background: var(--surface-2); color: var(--ink-2); font-size: 11.5px; font-weight: 700; text-transform: none; letter-spacing: 0; }
+.sheet th.hd-out { background: #c6e0b4; color: #1d3a12; }
+.sheet td.rn, .sheet th.rn { background: var(--surface-2); color: var(--muted); text-align: center; min-width: 36px; font-size: 11px; position: sticky; left: 0; z-index: 1; }
+.sheet td { color: var(--ink-2); cursor: pointer; }
+.sheet td.rowon { background: var(--a-soft); }
+.sheet td.yel { background: #fff35c; color: #0b0b0b; font-weight: 600; }
+.sheet td.typing, .sheet td.sel { box-shadow: inset 0 0 0 2px #107c41; }
+.xl-tabs { display: flex; gap: 2px; padding: 0 10px; background: var(--surface-2); border-top: 1px solid var(--grid); font-size: 12.5px; }
+.xl-tabs span { padding: 6px 14px; background: var(--surface); color: #107c41; font-weight: 700; border-bottom: 2px solid #107c41; }
+.xl-ver { display: flex; gap: 16px; flex-wrap: wrap; padding: 9px 14px; border-top: 1px solid var(--grid); font-size: 12.5px; color: var(--ink-2); }
+.xl-ver b { color: var(--good-text); }
+
+table.secs { font-size: 13px; }
+table.secs td { vertical-align: top; }
+.bk { font-weight: 700; white-space: nowrap; } .bk.y { color: var(--b); } .bk.n { color: var(--a); } .bk.i { color: var(--muted); }
+.verdict { margin-top: 14px; border-top: 1px solid var(--grid); padding-top: 12px; }
+.vrule { font-size: 14.5px; margin-bottom: 10px; }
+.vrule b.y { color: var(--b); } .vrule b.n { color: var(--a); }
+table.rowview { font-size: 12.5px; }
+table.rowview th { font-size: 11px; text-transform: none; letter-spacing: 0; background: var(--surface-2); }
+table.rowview th.g { background: #c6e0b4; color: #1d3a12; }
+table.rowview td.yel { background: #fff35c; color: #0b0b0b; font-weight: 600; }
+</style>
+</head>
+<body>
+<div id="tip" role="tooltip"></div>
+
+<div class="topbar"><div class="wrap">
+  <a class="back" href="../index.html#projects">← All projects</a>
+  <b>Contract Amendment Classifier</b>
+  <nav aria-label="Page sections">
+    <a href="#impact">Impact</a><a href="#demo">Demo</a><a href="#tech">Architecture</a><a href="#how">How it works</a><a href="#try">The rules</a><a href="#output">Output</a>
+  </nav>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch colour theme">◐ Auto</button>
+</div></div>
+
+<!-- hero -->
+<header class="hero"><div class="wrap">
+  <div class="eyebrow">Claude Code skill · contract amendments · backlog</div>
+  <h1>Give it a file path. Get back <em>a backlog answer for every signed amendment</em>.</h1>
+  <p class="lead">Each month a finance team gets a workbook listing the contract amendments signed that month. Someone has to open every one and answer a single question: does it change what the customer committed to spend, or how long the commitment runs? This skill does the reading. It opens each signed amendment in the browser, reads the text in memory, makes the call, and writes Yes or No with a one-line reason into a new copy of the workbook.</p>
+  <div class="prompt">~/Downloads/Amendment List - Nov 2026.xlsx</div>
+  <p class="muted" style="font-size:13.5px;margin-top:8px">I type nothing else. A bare path to the workbook is the whole request, and the skill runs from start to finish.</p>
+  <div class="chips"><span>Claude Code skill</span><span>Browser automation</span><span>In-memory PDF reading</span><span>Decision rules</span><span>Excel output</span></div>
+  <p class="ink2" style="font-size:14.5px;margin-top:18px;max-width:760px">I built it with Claude Code. I wrote the decision rules, directed the build step by step, and tested the answers against real amendments before trusting it. Everything on this page uses a fictional company, <b>Tidewater Cloud Services</b>, and made-up customers.</p>
+</div></header>
+
+<!-- impact -->
+<section id="impact"><div class="wrap">
+  <div class="eyebrow">1 · Impact</div>
+  <h2>What it saves</h2>
+  <p class="lead">The slow part of this review is opening each document and finding the one clause that matters. With the skill, a person checks a short reason instead of reading the whole amendment. Move the sliders to try your own numbers.</p>
+  <div class="grid2" style="margin-top:18px">
+    <div class="card">
+      <h3 style="font-size:17px">Review hours per month</h3>
+      <svg id="hrsSvg" class="arch" viewBox="0 0 460 170" role="img" aria-label="Bar chart comparing monthly review hours by hand and with the skill, using the example inputs."></svg>
+      <div class="legend"><span><span class="sw" style="background:var(--n)"></span>Reading every amendment by hand</span><span><span class="sw" style="background:var(--a)"></span>Checking the skill's answers</span></div>
+      <p class="muted" style="font-size:13px;margin-top:10px">The chart updates as you move the sliders. It is an estimate built from your inputs, not a measurement.</p>
+    </div>
+    <div class="card">
+      <span class="example-tag">Example inputs, adjust them</span>
+      <div class="ctrl"><label for="sMan">Minutes to review one amendment by hand <b><span id="vMan"></span> min</b></label><input id="sMan" type="range" min="5" max="60" step="1" value="20"></div>
+      <div class="ctrl"><label for="sAg">Minutes to check one answer from the skill <b><span id="vAg"></span> min</b></label><input id="sAg" type="range" min="0.5" max="20" step="0.5" value="3"></div>
+      <div class="ctrl"><label for="sN">Amendments on the list each month <b><span id="vN"></span></b></label><input id="sN" type="range" min="5" max="150" step="1" value="40"></div>
+      <div class="bigout" style="margin-top:14px" aria-live="polite">
+        <div><div class="v" id="oMonth">–</div><div class="l">hours saved per month</div></div>
+        <div><div class="v" id="oYear">–</div><div class="l">hours saved per year</div></div>
+        <div><div class="v" id="oPct">–</div><div class="l">less time per amendment</div></div>
+      </div>
+      <div class="assume">These defaults are neutral examples, not results. The skill's own running time isn't counted, because nobody has to watch it.</div>
+    </div>
+  </div>
+</div></section>
+
+<!-- demo -->
+<section id="demo"><div class="wrap">
+  <div class="eyebrow">Live demo</div>
+  <h2>One amendment, read the way the agent reads it</h2>
+  <p class="lead">Choose a row from the fictional November list and press <b>Run review</b>. At the top, the <b>Claude Code terminal</b> shows the bare file path going in and each tool call coming back. Underneath, the skill works through a signed-in browser tab on its own: it finds the amendment, confirms it is fully signed, and opens the signed PDF in memory. The panel on the right explains every move. Switch it between <b>Plain English</b> and <b>Technical</b> whenever you like, even mid-run.</p>
+  <p class="muted" style="font-size:13px;margin-top:-4px">The document portal, the customers, the agreement numbers, the amounts and the clause wording were all written for this demo.</p>
+
+  <div class="pick" role="group" aria-label="Choose an amendment row">
+    <button type="button" class="pc" aria-pressed="true" data-c="0">Row 7 · Bluefin Analytics</button>
+    <button type="button" class="pc" aria-pressed="false" data-c="1">Row 8 · Cedar Ridge Health</button>
+    <button type="button" class="pc" aria-pressed="false" data-c="2">Row 9 · Orbit Freight</button>
+    <button type="button" class="pc" aria-pressed="false" data-c="3">Row 10 · Lantern Bay Media</button>
+    <span class="sp"></span>
+    <button type="button" class="btn primary" id="runBtn">▶ Run review</button>
+    <button type="button" class="btn" id="stepBtn" aria-label="Advance the demo one step">Step ›</button>
+  </div>
+
+  <div class="cterm">
+    <div class="ct-bar"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i><span>claude · ~/work/amendment-classifier</span></div>
+    <div class="ct-body" id="cTerm" aria-live="polite"><div class="ct-l dim">── Claude Code · amendment-classifier skill ──</div><div class="ct-l dim">Press Run review to watch the file path typed in and the skill run end to end.</div></div>
+  </div>
+
+  <div class="ccx">
+    <div class="bwin">
+      <div class="bw-tabs"><span class="bw-ctl"><i style="background:#ff5f57"></i><i style="background:#febc2e"></i><i style="background:#28c840"></i></span><span class="bw-tab"><span class="fav">TV</span>Tidewater Document Vault</span><span class="auto" id="autoBadge"><span class="dot"></span>Driven by Claude Code</span></div>
+      <div class="bw-bar"><span class="bw-nav" aria-hidden="true">‹ › ↻</span><span class="b-url" id="vUrl">🔒 vault.tidewater.example/search</span><span title="Your own browser profile, already signed in" aria-hidden="true">👤</span></div>
+      <div class="vault">
+        <div class="v-top"><b>Document Vault</b><span>Home</span><span class="on">Agreements</span><span>Requests</span><span>Reports</span></div>
+        <div class="v-body" id="vBody"></div>
+      </div>
+      <div class="net"><div class="net-h"><span>Network</span><span class="q">requests sent from inside the page, using your session</span></div><div class="net-b" id="netLog"></div></div>
+      <div class="bw-foot"><span>Your clicks <b>0</b></span><span>Pages read in memory <b id="pgCount">0</b></span><span>Files downloaded <b>0</b></span><span>Text files saved <b>0</b></span></div>
+    </div>
+    <div class="xray">
+      <div class="xh"><span><span id="xTitle">How the agent decides</span> <small id="xSub"></small></span><span class="xv" role="group" aria-label="Explanation style"><button type="button" id="xvPlain" aria-pressed="true">Plain English</button><button type="button" id="xvTech" aria-pressed="false">Technical</button></span></div>
+      <div class="xb" id="xlog" aria-live="polite"><div class="xln dim">Choose a row and press Run review.</div></div>
+    </div>
+  </div>
+
+  <div class="xl" style="margin-top:14px">
+    <div class="xl-top"><b aria-hidden="true">▦</b><span id="xlName">Amendment List - Nov 2026.xlsx</span><span class="sp"></span><span id="xlStatus" style="font-size:12.5px;opacity:.95">Original file. The skill only ever writes to a new copy.</span></div>
+    <div class="xl-tools"><span class="mono" style="font-size:12px">Type ▾</span><span class="tab" aria-pressed="true" style="font-size:12.5px;padding:4px 11px">Amendment</span><span class="muted" style="font-size:12px">4 demo rows shown · the skill fills only the two green-headed columns</span></div>
+    <div class="xl-fx"><b>fx</b><span id="xlFx">Run a review to watch the answer columns fill in. Click any cell to inspect it.</span></div>
+    <div class="xl-wrap"><table class="sheet" id="sheet" aria-label="November 2026 amendment rows"></table></div>
+    <div class="xl-tabs"><span>Nov 2026</span></div>
+    <div class="xl-ver" id="xlVer"><span class="muted">Checks run after every write.</span></div>
+  </div>
+
+  <div class="card" style="margin-top:14px">
+    <h3 style="font-size:16px;margin:0 0 8px">Clause by clause</h3>
+    <div class="tscroll"><table class="secs"><thead><tr><th>§</th><th>Heading</th><th>What the text actually does</th><th>Rule applied</th><th>Backlog</th></tr></thead><tbody id="secBody"><tr><td colspan="5" class="muted">Rows appear here as each numbered clause is read.</td></tr></tbody></table></div>
+    <div class="verdict" id="verdict" hidden>
+      <div class="vrule" id="vRule"></div>
+      <div class="tscroll"><table class="rowview"><thead><tr><th>Row</th><th>Amendment ID</th><th>Customer</th><th>Type</th><th class="g">Backlog impact</th><th class="g">Reason</th></tr></thead><tbody><tr id="vRow"></tr></tbody></table></div>
+      <p class="muted" style="font-size:13px;margin:8px 0 0" id="vBasis"></p>
+    </div>
+  </div>
+</div></section>
+
+<!-- architecture -->
+<section id="tech"><div class="wrap">
+  <div class="eyebrow">2 · Under the hood</div>
+  <h2>Agent architecture</h2>
+  <p class="lead">It all runs on my laptop. A main agent follows the skill's written rules. A reader pulls one signed amendment at a time through my own signed-in browser, and a writer puts the answers into a fresh copy of the workbook. Click any box, or press <b>Follow one amendment</b> to trace a single row from the file path to the finished cell.</p>
+  <div class="card" style="margin-top:18px">
+    <div class="btnrow" style="margin-top:0;align-items:center">
+      <button class="btn primary" id="archPlay" type="button">▶ Follow one amendment</button>
+      <button class="btn" id="archPrev" type="button" disabled>← Prev</button>
+      <button class="btn" id="archNext" type="button" disabled>Next →</button>
+      <span style="flex:1"></span>
+      <span class="muted" style="font-size:13px">Box labels:</span>
+      <button class="tab" id="lblPlain" type="button" aria-pressed="true">Plain English</button>
+      <button class="tab" id="lblTech" type="button" aria-pressed="false">Technical</button>
+    </div>
+    <div id="archCaption" class="assume" style="margin:12px 0 4px;min-height:38px" aria-live="polite">Click a box to see what it does, or follow one amendment through the system.</div>
+    <div class="archscroll"><svg id="archSvg" class="arch" viewBox="0 0 1100 500" role="img" aria-label="Architecture diagram. On my laptop, the file path, the skill rules and the amendment workbook feed a main agent. The agent calls a reader, which works through my signed-in browser tab to reach the document vault. The signed PDF comes back into browser memory, its text is extracted straight to the command output, the agent decides the answer, and a writer fills a new copy of the workbook, which a checker verifies before a report is written."></svg></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--a)"></span>Orchestration</span>
+      <span><span class="sw" style="background:var(--b)"></span>Reading the amendment</span>
+      <span><span class="sw" style="background:var(--good)"></span>Deciding and writing</span>
+      <span><span class="sw" style="background:var(--n)"></span>Inputs and outputs</span>
+      <span class="muted">Dashed outlines mark boundaries: my laptop, my browser session, and the document vault.</span>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card" id="archDetail" aria-live="polite"><h3 style="font-size:17px">Choose a box</h3><p class="ink2">Each one is described twice: once in plain English, then in technical terms.</p></div>
+    <div class="card">
+      <h3 style="font-size:17px">Design choices</h3>
+      <ul class="ink2" style="padding-left:20px;margin:8px 0">
+        <li><b>The prompt is a file path.</b> Nobody has to learn commands or wording. Paste the month's workbook path and the run starts.</li>
+        <li><b>Documents stay in memory.</b> The signed PDF lives in the browser tab, and its text exists only in the command output, so no copies of contracts pile up on disk.</li>
+        <li><b>A narrow question.</b> The rules answer one thing only: did the committed amount or the term dates move? A narrow question keeps every answer explainable.</li>
+        <li><b>Read the clause, not the title.</b> Headings often mention "Term" or "Commitment" when the clause underneath changes neither.</li>
+        <li><b>The original is never edited.</b> Answers go into a new copy, and the rest of the workbook is carried over untouched.</li>
+      </ul>
+    </div>
+  </div>
+  <h3 style="margin-top:28px;font-size:18px">Guardrails</h3>
+  <div class="guard">
+    <div><b>Nothing saved to disk</b><span>No PDF download, no text file, no redirected output. The amendment is read and then gone.</span></div>
+    <div><b>Signed copies only</b><span>Drafts and unsigned versions are skipped. The portal's details are used only to confirm it's the right, fully signed document.</span></div>
+    <div><b>New file every time</b><span>Output goes to a new workbook with a numbered suffix if the name is taken, so nothing is overwritten.</span></div>
+    <div><b>Two columns, nothing else</b><span>Only the answer and reason cells are written, each highlighted, and the checker confirms the neighbouring cells didn't move.</span></div>
+    <div><b>Blank beats a guess</b><span>If the ID on page one doesn't match the row, or a page has no readable text, the row is left blank and listed in the report.</span></div>
+    <div><b>One read at a time</b><span>There's a single browser tab, so amendments are read one after another, never in parallel.</span></div>
+    <div><b>Same amendment, one read</b><span>If an amendment ID appears on more than one row, it's read once and the answer is copied to each row.</span></div>
+    <div><b>Uncertain gets flagged</b><span>If a restated table can't be compared with the original, the answer is marked for a person to check.</span></div>
+  </div>
+</div></section>
+
+<!-- steps -->
+<section id="how"><div class="wrap">
+  <div class="eyebrow">3 · How it works</div>
+  <h2>Five steps from one file path</h2>
+  <p class="lead">The file path is the go-ahead, and the skill doesn't stop to ask questions. It pauses only if the file is missing, the workbook is open somewhere else, the browser needs me to sign in again, or too many reads fail in a row.</p>
+  <div class="steps" id="steps"></div>
+  <div class="card detail" id="stepDetail" aria-live="polite"></div>
+  <div class="btnrow">
+    <button class="btn primary" id="walkBtn" type="button">▶ Walk through a run</button>
+    <button class="btn" id="prevBtn" type="button" disabled>← Prev</button>
+    <button class="btn" id="nextBtn" type="button" disabled>Next →</button>
+  </div>
+</div></section>
+
+<!-- rules -->
+<section id="try"><div class="wrap">
+  <div class="eyebrow">4 · Try the rules</div>
+  <h2>The judgment call it makes on every amendment</h2>
+  <p class="lead">Backlog is committed spend that hasn't been earned yet. It moves only when the committed amount changes or the commitment's dates change. Price changes, discounts, credits and paperwork don't count, even when they matter to the customer. Try the rules yourself.</p>
+  <div class="tabs" role="tablist" aria-label="Rule explorers">
+    <button class="tab" role="tab" aria-selected="true" aria-controls="p-build" id="t-build" type="button">Build an amendment</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-cmp" id="t-cmp" type="button" tabindex="-1">Restated tables</button>
+    <button class="tab" role="tab" aria-selected="false" aria-controls="p-head" id="t-head" type="button" tabindex="-1">Misleading headings</button>
+  </div>
+
+  <div class="panel card" role="tabpanel" id="p-build" aria-labelledby="t-build">
+    <div class="grid2">
+      <div>
+        <p class="ink2" style="margin-top:0">Tick the clauses your amendment contains. The answer and the one-line reason update as you go.</p>
+        <div class="radios" id="clauseList"></div>
+      </div>
+      <div>
+        <div class="card" style="box-shadow:none;background:var(--surface-2)" aria-live="polite">
+          <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600">Backlog impact</div>
+          <div style="margin:6px 0 14px"><span class="chip" id="outI" style="font-size:16px;padding:6px 14px">–</span></div>
+          <div class="muted" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em;font-weight:600">Reason written to the workbook</div>
+          <div style="margin:6px 0 4px"><span class="cell fill" id="outR" style="font-size:14px;padding:6px 10px;white-space:normal">–</span></div>
+          <p class="ink2" id="outWhy" style="font-size:14px;margin-top:14px"></p>
+        </div>
+        <p class="muted" style="font-size:13px">For a Yes, the reason leads with what caused it, then lists anything else that changed. Boilerplate clauses such as Counterparts or Entire Agreement are ignored.</p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel card" role="tabpanel" id="p-cmp" aria-labelledby="t-cmp" hidden>
+    <p class="ink2" style="margin-top:0">Many amendments replace the whole commitment table and don't show the old figures. To tell whether anything moved, the skill opens the <b>original agreement</b> named on page one and compares the same contract year.</p>
+    <div class="grid2">
+      <div>
+        <div class="ctrl"><label for="sBase">Original agreement, Year 2 <b>$<span id="vBase"></span>M</b></label><input id="sBase" type="range" min="0.5" max="10" step="0.25" value="1.5"></div>
+        <div class="ctrl"><label for="sAmd">This amendment, Year 2 <b>$<span id="vAmd"></span>M</b></label><input id="sAmd" type="range" min="0" max="10" step="0.25" value="2"></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px;margin-top:10px"><input type="checkbox" id="cmpOk" checked> The original agreement could be opened and read</label>
+      </div>
+      <div aria-live="polite">
+        <svg id="cmpSvg" class="arch" viewBox="0 0 420 130" role="img" aria-label="Original versus amended Year 2 commitment"></svg>
+        <p>Impact: <span class="chip" id="cmpI">–</span> · Reason: <span class="cell fill" id="cmpR">–</span></p>
+        <p class="ink2" id="cmpWhy" style="font-size:14px"></p>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel card" role="tabpanel" id="p-head" aria-labelledby="t-head" hidden>
+    <p class="ink2" style="margin-top:0">A heading is a hint, not an answer. Open each clause to read the body the way the skill does.</p>
+    <div id="headList" style="display:grid;gap:8px"></div>
+  </div>
+</div></section>
+
+<!-- output -->
+<section id="output"><div class="wrap">
+  <div class="eyebrow">5 · The output</div>
+  <h2>A new workbook and a report</h2>
+  <p class="lead">Every run leaves the original alone and saves <code>&lt;list name&gt; - Classified.xlsx</code> next to it, with the answer and reason cells highlighted. It also writes a short report giving the basis for every decision, so a reviewer can check any row quickly. The example below is fictional, and you can download it.</p>
+  <div class="card" style="margin-top:18px">
+    <p style="margin-top:0"><b>Amendment List - Nov 2026: classification report</b><br><span class="ink2">Totals: <b>2 Yes · 3 No · 1 left blank</b>. Every amendment ID on page one matched its row. Only the answer and reason cells were written, and every other cell is unchanged.</span></p>
+    <div class="tscroll"><table aria-label="Example classification report">
+      <thead><tr><th>Row</th><th>Amendment ID</th><th>Customer</th><th>Impact</th><th>Reason</th><th>Basis</th></tr></thead>
+      <tbody id="repBody"></tbody>
+    </table></div>
+    <p class="ink2" style="font-size:14px;margin-top:14px"><b>Needs a look:</b> none. <b>Left blank:</b> row 12. The document link opened a different amendment ID than the row lists, so the skill wrote nothing rather than guess.</p>
+    <div class="btnrow">
+      <button class="btn primary" id="dlBtn" type="button">⬇ Download the example workbook (.xlsx)</button>
+      <span class="muted" id="dlNote" style="font-size:13px;align-self:center">Built in your browser from the fictional rows above. Nothing is uploaded.</span>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>Demo data is fictional. Work projects are described in general terms. © 2026 Emma Chang</p>
+</div></footer>
+
+<script>
+(function () {
+  "use strict";
+  var NS = "http://www.w3.org/2000/svg";
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function amap(arr, fn) { var out = []; for (var i = 0; i < arr.length; i++) out.push(fn(arr[i], i)); return out; }
+  function each(list, fn) { Array.prototype.forEach.call(list, fn); }
+  function svgEl(parent, name, attrs, text) {
+    var e = document.createElementNS(NS, name);
+    for (var k in attrs) e.setAttribute(k, attrs[k]);
+    if (text != null) e.textContent = text;
+    parent.appendChild(e); return e;
+  }
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  /* theme toggle, shared with the home page */
+  (function () {
+    var root = document.documentElement, btn = $("themeBtn");
+    var modes = ["auto", "light", "dark"], labels = { auto: "◐ Auto", light: "☀︎ Light", dark: "☾ Dark" };
+    var mode = "auto";
+    try { mode = localStorage.getItem("portfolio-theme") || "auto"; } catch (e) {}
+    if (modes.indexOf(mode) < 0) mode = "auto";
+    function apply() { if (mode === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", mode); btn.textContent = labels[mode]; }
+    btn.addEventListener("click", function () {
+      mode = modes[(modes.indexOf(mode) + 1) % 3];
+      try { localStorage.setItem("portfolio-theme", mode); } catch (e) {}
+      apply();
+    });
+    apply();
+  })();
+
+  /* tooltips */
+  var tip = $("tip");
+  function showTip(el, x, y) {
+    tip.textContent = el.getAttribute("data-tip"); tip.classList.add("on");
+    var r = tip.getBoundingClientRect();
+    tip.style.left = Math.min(innerWidth - r.width - 10, Math.max(10, x + 14)) + "px";
+    var top = y - r.height - 12; tip.style.top = (top < 60 ? y + 18 : top) + "px";
+  }
+  function hideTip() { tip.classList.remove("on"); }
+  document.addEventListener("pointermove", function (e) {
+    var el = e.target.closest && e.target.closest("[data-tip]");
+    if (el) showTip(el, e.clientX, e.clientY); else hideTip();
+  });
+  addEventListener("scroll", hideTip, { passive: true });
+
+  /* section highlight in the top bar */
+  var navLinks = document.querySelectorAll(".topbar nav a");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (en) {
+        if (en.isIntersecting) each(navLinks, function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id); });
+      });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    each(document.querySelectorAll("section[id]"), function (s) { io.observe(s); });
+  }
+
+  /* tabs with arrow-key support */
+  var tabs = Array.prototype.slice.call(document.querySelectorAll("[role=tab]"));
+  function selectTab(t) {
+    tabs.forEach(function (x) {
+      var on = x === t;
+      x.setAttribute("aria-selected", on ? "true" : "false");
+      x.setAttribute("tabindex", on ? "0" : "-1");
+      $(x.getAttribute("aria-controls")).hidden = !on;
+    });
+  }
+  tabs.forEach(function (t, i) {
+    t.addEventListener("click", function () { selectTab(t); });
+    t.addEventListener("keydown", function (e) {
+      var j = -1;
+      if (e.key === "ArrowRight") j = (i + 1) % tabs.length;
+      if (e.key === "ArrowLeft") j = (i - 1 + tabs.length) % tabs.length;
+      if (j >= 0) { e.preventDefault(); selectTab(tabs[j]); tabs[j].focus(); }
+    });
+  });
+
+  /* ---------- time-saved calculator ---------- */
+  (function () {
+    var s = { man: $("sMan"), ag: $("sAg"), n: $("sN") }, svg = $("hrsSvg");
+    function fmt(x) { return x >= 100 ? Math.round(x).toLocaleString() : (Math.round(x * 10) / 10).toLocaleString(); }
+    function draw(handH, agH) {
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      var L = 120, Wd = 270, top = Math.max(handH, agH, 1), rows = [["By hand", handH, "var(--n)"], ["With the skill", agH, "var(--a)"]];
+      [0, .5, 1].forEach(function (f) {
+        var x = L + f * Wd;
+        svgEl(svg, "line", { x1: x, x2: x, y1: 10, y2: 130, stroke: "var(--grid)" });
+        svgEl(svg, "text", { x: x, y: 150, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, fmt(top * f) + " h");
+      });
+      rows.forEach(function (r, i) {
+        var y = 22 + i * 54, w = Math.max(2, r[1] / top * Wd);
+        svgEl(svg, "text", { x: L - 10, y: y + 22, "text-anchor": "end", "font-size": 13, fill: "var(--ink-2)" }, r[0]);
+        var b = svgEl(svg, "rect", { x: L, y: y, width: w, height: 34, rx: 4, fill: r[2] });
+        b.setAttribute("data-tip", r[0] + ": " + fmt(r[1]) + " hours a month");
+        svgEl(svg, "text", { x: L + w + 8, y: y + 22, "font-size": 13, "font-weight": 700, fill: "var(--ink)" }, fmt(r[1]) + " h");
+      });
+    }
+    function upd() {
+      var man = +s.man.value, ag = +s.ag.value, n = +s.n.value;
+      $("vMan").textContent = man; $("vAg").textContent = ag; $("vN").textContent = n;
+      var handH = man * n / 60, agH = ag * n / 60, saved = Math.max(0, handH - agH);
+      $("oMonth").textContent = fmt(saved); $("oYear").textContent = fmt(saved * 12);
+      $("oPct").textContent = Math.max(0, Math.round((1 - ag / man) * 100)) + "%";
+      draw(handH, agH);
+    }
+    for (var k in s) s[k].addEventListener("input", upd);
+    upd();
+  })();
+
+  /* ---------- shared fictional data ---------- */
+  var REPORT = [
+    { r: 7, id: "AMD-2026-0412", cust: "Bluefin Analytics", base: "ECA-2024-0188", I: "Yes", R: "Term extended 6 months (to Dec 31, 2027); also: notice address", basis: "§1 term end Jun 30 → Dec 31, 2027; §2 same yearly rate for the added months; §3 notice address" },
+    { r: 8, id: "AMD-2026-0419", cust: "Cedar Ridge Health", base: "ECA-2025-0031", I: "No", R: "Pricing only: unit rates, discount %", basis: "§1 Exhibit B storage rate; §2 volume discount 12% → 15%; commitment and term untouched" },
+    { r: 9, id: "AMD-2026-0427", cust: "Orbit Freight", base: "ECA-2023-0907", I: "No", R: "Renewal notice 60 → 90 days; billing accounts added", basis: "§1 renewal notice only, says term unchanged; §2 billing accounts" },
+    { r: 10, id: "AMD-2026-0433", cust: "Lantern Bay Media", base: "ECA-2025-0219", I: "Yes", R: "Commitment increased (Year 2 $1.5M → $2.0M); also: support plan", basis: "§1 Year 2 $2.0M vs original $1.5M; §2 support plan upgrade" },
+    { r: 11, id: "AMD-2026-0438", cust: "Sunfield Robotics", base: "ECA-2025-0144", I: "No", R: "Billing accounts added", basis: "§1 Schedule 1 accounts; nothing else changed" },
+    { r: 12, id: "AMD-2026-0441", cust: "Kestrel Bio", base: "ECA-2024-0350", I: "", R: "", basis: "Link opened AMD-2026-0414, not AMD-2026-0441: left blank" }
+  ];
+
+  /* ---------- live demo ---------- */
+  (function () {
+    var CASES = [
+      { row: 7, id: "AMD-2026-0412", cust: "Bluefin Analytics", party: "Bluefin Analytics, Inc.", amdNo: 2, pages: 2, base: "ECA-2024-0188", baseDate: "July 1, 2024", eff: "November 3, 2026", signed: "October 30, 2026", key: "a7f3-19c2",
+        secs: [
+          { p: 2, h: "Commitment Term.", t: "Section 2.1 of the Agreement is amended by replacing “June 30, 2027” with <mark>“December 31, 2027”</mark> as the last day of the Commitment Term.",
+            does: "Moves the end of the Commitment Term out by <b>six months</b>", rule: "Term dates change → Yes", k: "yes", tag: "term +6 months" },
+          { p: 2, h: "Extension Period.", t: "For the period from July 1, 2027 through December 31, 2027, the Annual Commitment in Section 3.1 continues to apply on a pro rata basis.",
+            does: "Keeps the same yearly commitment rate for the added months", rule: "Part of the term extension", k: "yes", tag: "same rate, longer" },
+          { p: 2, h: "Notices.", t: "Notices to Customer will be sent to: Attn: Finance Operations, 400 Harbor Way, Suite 12, Portland, OR 97201.",
+            does: "Changes the notice address", rule: "Admin change → No", k: "no", tag: "notice address" },
+          { p: 2, h: "Effect of Amendment.", t: "Except as set out in this Amendment No. 2, the Agreement remains unchanged and in full force.",
+            does: "Boilerplate", rule: "Ignored", k: "boil", tag: "boilerplate" }
+        ],
+        why: "§1 moves the last day of the Commitment Term from June 30 to December 31, 2027. A term date changed, so backlog changes. The notice address in §3 is listed after the reason for the Yes." },
+      { row: 8, id: "AMD-2026-0419", cust: "Cedar Ridge Health", party: "Cedar Ridge Health Partners", amdNo: 1, pages: 2, base: "ECA-2025-0031", baseDate: "February 1, 2025", eff: "November 10, 2026", signed: "November 6, 2026", key: "c41e-8d05",
+        secs: [
+          { p: 2, h: "Pricing.", t: "Exhibit B (Unit Rates) is deleted and replaced with the Exhibit B attached to this Amendment No. 1. <mark>Archive Storage is billed at $0.0036 per GB-month</mark>, replacing $0.0040.",
+            does: "Lowers one storage rate. The customer pays less per unit, but the amount they <b>committed</b> to spend is untouched", rule: "Pricing only → No", k: "no", tag: "unit rates" },
+          { p: 2, h: "Volume Discount.", t: "The volume discount in Section 4.2 is increased from 12% to <mark>15%</mark> for usage above the Annual Commitment.",
+            does: "Raises a discount percentage", rule: "Discount → No", k: "no", tag: "discount %" },
+          { p: 2, h: "Counterparts.", t: "This Amendment No. 1 may be signed in counterparts, each of which is an original.",
+            does: "Boilerplate", rule: "Ignored", k: "boil", tag: "boilerplate" }
+        ],
+        why: "Both clauses change what the customer pays per unit. Neither touches the committed amount or the term dates, so it's a No. This is the case people most often get wrong: lower prices can feel like a smaller commitment, but the commitment figure never moved." },
+      { row: 9, id: "AMD-2026-0427", cust: "Orbit Freight", party: "Orbit Freight Logistics LLC", amdNo: 3, pages: 2, base: "ECA-2023-0907", baseDate: "September 1, 2023", eff: "November 14, 2026", signed: "November 12, 2026", key: "e902-5b7a",
+        secs: [
+          { p: 2, h: "Commitment Term; Renewal.", t: "Section 2.3 of the Agreement is amended so that either party may decline renewal by giving <mark>90 days’</mark> written notice, instead of 60 days’. <mark>The Commitment Term and the Annual Commitment are not changed.</mark>",
+            does: "The heading says “Commitment Term”, but the body only changes the <b>renewal notice period</b>", rule: "Notice terms → No", k: "trap", tag: "heading says Term…" },
+          { p: 2, h: "Billing Accounts.", t: "Schedule 1 is amended to add the billing accounts listed in Annex A to this Amendment No. 3.",
+            does: "Adds billing accounts", rule: "Accounts → No", k: "no", tag: "accounts" },
+          { p: 2, h: "Entire Agreement.", t: "The Agreement, as amended, is the entire agreement between the parties on its subject matter.",
+            does: "Boilerplate", rule: "Ignored", k: "boil", tag: "boilerplate" }
+        ],
+        why: "The heading mentions the Commitment Term, which looks like a Yes. The body only changes how much notice is needed to stop a renewal, and it even says the term is unchanged. No date or amount moved, so it's a No." },
+      { row: 10, id: "AMD-2026-0433", cust: "Lantern Bay Media", party: "Lantern Bay Media Group", amdNo: 1, pages: 2, base: "ECA-2025-0219", baseDate: "April 1, 2025", eff: "November 18, 2026", signed: "November 17, 2026", key: "b3d8-61f0",
+        secs: [
+          { p: 2, h: "Annual Commitment.", t: "The table in Section 3.1 of the Agreement is deleted and replaced with: Year 1: $1,500,000 · <mark>Year 2: $2,000,000</mark> · Year 3: $2,500,000.",
+            does: "Rewrites the whole commitment table <b>without showing the old figures</b>", rule: "Compare with the original agreement", k: "compare", tag: "restated: compare" },
+          { p: 2, h: "Support Plan.", t: "Customer’s support plan is upgraded from Standard to Premier, billed at the rates in Exhibit C.",
+            does: "Upgrades the support plan", rule: "Pricing / service → No", k: "no", tag: "support plan" },
+          { p: 2, h: "Counterparts.", t: "This Amendment No. 1 may be signed in counterparts, each of which is an original.",
+            does: "Boilerplate", rule: "Ignored", k: "boil", tag: "boilerplate" }
+        ],
+        baseText: "Annual Commitment · Year 1: $1,500,000 · Year 2: <mark>$1,500,000</mark> · Year 3: $2,500,000",
+        baseResolve: { does: "The original Year 2 was <b>$1,500,000</b> and is now <b>$2,000,000</b>, up <b>$500,000</b>", rule: "Committed amount changes → Yes", k: "yes", tag: "+$500K vs original" },
+        why: "Comparing the restated table with the original agreement shows Year 2 rose from $1.5M to $2.0M, so the committed amount changed. The reason leads with that, then lists the support plan upgrade." }
+    ];
+    CASES.forEach(function (c) { var rp = REPORT.filter(function (x) { return x.r === c.row; })[0]; c.I = rp.I; c.R = rp.R; c.basis = rp.basis; });
+
+    var cur = 0, running = false, stepping = false, queue = [];
+    var vBody = $("vBody"), xlog = $("xlog");
+    function W(ms) { return new Promise(function (r) { if (stepping) queue.push(r); else setTimeout(r, reduce ? 15 : ms); }); }
+    $("stepBtn").addEventListener("click", function () {
+      if (!running) { stepping = true; run(); return; }
+      stepping = true; var r = queue.shift(); if (r) r();
+    });
+    function log(tech, cls, plain) { var d = document.createElement("div"); d.className = "xln " + (cls || ""); d.innerHTML = '<span class="v-tech">' + tech + '</span><span class="v-plain">' + (plain || tech) + "</span>"; xlog.appendChild(d); xlog.scrollTop = xlog.scrollHeight; return d; }
+    function setXv(plain) {
+      xlog.classList.toggle("plain", plain);
+      $("xvPlain").setAttribute("aria-pressed", String(plain)); $("xvTech").setAttribute("aria-pressed", String(!plain));
+      $("xTitle").textContent = plain ? "How the agent decides" : "Agent trace"; $("xSub").textContent = plain ? "" : "read_signed.sh → decision rules";
+    }
+    $("xvPlain").addEventListener("click", function () { setXv(true); });
+    $("xvTech").addEventListener("click", function () { setXv(false); });
+    setXv(true);
+    function q(s) { return '<span class="val">"' + s + '"</span>'; }
+    function term(h, cls) { var d = document.createElement("div"); d.className = "ct-l " + (cls || ""); d.innerHTML = h; var t = $("cTerm"); t.appendChild(d); t.scrollTop = t.scrollHeight; return d; }
+    function net(m, path, st, info) { var d = document.createElement("div"); d.innerHTML = '<span class="m">' + m + "</span><span>" + esc(path) + '</span><span class="ok">' + st + '</span><span class="' + (/memory/.test(info) ? "mem" : "") + '">' + esc(info) + "</span>"; var b = $("netLog"); b.appendChild(d); b.scrollTop = b.scrollHeight; }
+    function live(on) { $("autoBadge").classList.toggle("live", on); }
+    var pgRead = 0;
+
+    function searchView(c, typed, showRes) {
+      function f(k, v, id) { return "<div" + (id ? ' id="f_' + id + '"' : "") + "><span>" + k + "</span>" + esc(v) + "</div>"; }
+      vBody.innerHTML = '<div class="v-search"><div class="v-filters"><b>Search</b>Agreement or amendment ID<div class="v-kw' + (typed && !showRes ? " focus" : "") + '" id="kw">' + esc(typed || "") + "</div><b>Status</b><div>☑ Fully signed</div><div>☐ Out for signature</div><b>Files</b><div>Current version only</div></div>" +
+        "<div>" + (showRes ? '<div class="v-res"><h4>Results (1)</h4><div class="v-grid">' +
+          f("Counterparty", c.party, "cp") + f("Record type", "Amendment") + f("Amendment no.", String(c.amdNo)) +
+          f("Amendment ID", c.id, "id") + f("Amends", c.base) + f("Status", "Fully signed", "st") +
+          f("Effective", c.eff) + f("Signed", c.signed) + f("Region", "North America") +
+          '</div><div class="v-docs"><div id="docSigned" class="signed"><span>📄 Amendment No. ' + c.amdNo + " (signed).pdf</span><span>SIGNED · v1</span></div><div><span>📄 Amendment No. " + c.amdNo + " draft.docx</span><span>DRAFT · v4</span></div></div></div>"
+          : '<div class="v-res" style="color:#5a6664">Enter an ID to search…</div>') + "</div></div>";
+    }
+    function page(c, n) {
+      var head = '<div class="ph"><span>' + c.id + "</span><span>" + esc(c.party) + "</span><span>Page " + n + " of " + c.pages + "</span></div>";
+      if (n === 1) return '<div class="pg">' + head + "<h5>AMENDMENT NO. " + c.amdNo + " TO ENTERPRISE COMMITMENT AGREEMENT</h5>" +
+        '<p class="pre" id="pre">This Amendment No. ' + c.amdNo + " (<mark>" + c.id + "</mark>) amends the Enterprise Commitment Agreement dated " + c.baseDate + " (<mark>" + c.base + "</mark>, the “Agreement”) between Tidewater Cloud Services, Inc. (“Tidewater”) and " + esc(c.party) + " (“Customer”), and takes effect on " + c.eff + ". Capitalized terms not defined here have the meanings given in the Agreement.</p>" +
+        '<div class="sig"><div><b>TIDEWATER CLOUD SERVICES, INC.</b><br><i>R. Lowell</i><br>Authorized signatory · ' + c.signed + "</div><div><b>" + esc(c.party.toUpperCase()) + "</b><br><i>J. Moreno</i><br>Authorized signatory · " + c.signed + "</div></div></div>";
+      return '<div class="pg">' + head + amap(c.secs, function (s, i) { return s.p === n ? '<div class="s" id="sec' + i + '"><b>' + (i + 1) + ". " + esc(s.h) + "</b> " + s.t + "</div>" : ""; }).join("") + "</div>";
+    }
+    function viewer(c) {
+      var pages = ""; for (var n = 1; n <= c.pages; n++) pages += page(c, n);
+      vBody.innerHTML = '<div class="viewer"><div class="vbar"><b>📄 Amendment No. ' + c.amdNo + ' (signed).pdf</b><span class="mem">in memory · not downloaded</span></div>' + pages + "</div>";
+    }
+    function secRow(i, s, res) {
+      var tr = $("srow" + i);
+      if (!tr) { tr = document.createElement("tr"); tr.id = "srow" + i; $("secBody").appendChild(tr); }
+      var bk = res.k === "yes" ? '<span class="bk y">Yes</span>' : res.k === "boil" ? '<span class="bk i">ignored</span>' : (res.k === "compare" || res.k === "trap") ? '<span class="bk i">…</span>' : '<span class="bk n">No</span>';
+      tr.innerHTML = "<td>" + (i + 1) + "</td><td>" + esc(s.h) + "</td><td>" + res.does + "</td><td>" + esc(res.rule) + "</td><td>" + bk + "</td>";
+    }
+    function mark(el, k, tag) {
+      if (!el) return;
+      el.classList.remove("reading", "yes", "no", "boil"); el.classList.add(k);
+      var t = el.querySelector(".mtag"); if (!t) { t = document.createElement("span"); el.appendChild(t); }
+      t.className = "mtag " + k; t.textContent = tag;
+      el.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+    }
+
+    /* the workbook strip */
+    var COLS = [["Amendment ID", "id"], ["Customer", "cust"], ["Amends", "base"], ["Type", "type"], ["Document", "doc"], ["Backlog impact", "I", 1], ["Reason", "R", 1]];
+    var ROWS = REPORT.slice(0, 4), done = {}, writes = 0;
+    function renderSheet() {
+      var h = '<thead><tr><th class="rn" scope="col"><span class="sr">Row</span></th>' + amap(COLS, function (c) { return '<th scope="col"' + (c[2] ? ' class="hd-out"' : "") + ">" + esc(c[0]) + (c[1] === "type" ? " ▾" : "") + "</th>"; }).join("") + "</tr></thead><tbody>";
+      ROWS.forEach(function (x) {
+        h += '<tr id="row' + x.r + '"><td class="rn">' + x.r + "</td>" + amap(COLS, function (c) {
+          var v = c[1] === "type" ? "Amendment" : c[1] === "doc" ? "🔗 open" : c[2] ? (done[x.r] ? done[x.r][c[1]] : "") : x[c[1]];
+          return '<td' + (c[2] && done[x.r] ? ' class="yel"' : "") + ' data-r="' + x.r + '" data-k="' + c[1] + '" id="c' + x.r + c[1] + '" tabindex="0">' + esc(v || "") + "</td>";
+        }).join("") + "</tr>";
+      });
+      $("sheet").innerHTML = h + "</tbody>";
+    }
+    renderSheet();
+    function inspect(td) {
+      var r = +td.getAttribute("data-r"), k = td.getAttribute("data-k"), col = COLS.filter(function (c) { return c[1] === k; })[0], d = done[r];
+      var t = col[2] ? (d ? d[k] + "   ← written by the skill, highlighted · basis: " + d.basis : "(blank: not reviewed yet in this demo)") : (td.textContent || "(blank)") + "   ← from the original list, never changed";
+      $("xlFx").textContent = col[0] + ", row " + r + ":  " + t;
+      each(document.querySelectorAll("#sheet td.sel"), function (x) { x.classList.remove("sel"); }); td.classList.add("sel");
+    }
+    $("sheet").addEventListener("click", function (e) { var td = e.target.closest("td[data-k]"); if (td) inspect(td); });
+    $("sheet").addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { var td = e.target.closest("td[data-k]"); if (td) { e.preventDefault(); inspect(td); } } });
+
+    async function writeSheet(c) {
+      var out = "Amendment List - Nov 2026 - Classified.xlsx";
+      $("xlName").textContent = out;
+      $("xlStatus").textContent = "save_copy.py · copying the workbook, then writing two cells…";
+      log('<span class="fn">save_copy.py</span> "Amendment List - Nov 2026.xlsx" → "' + out + '" <span class="why">← results as JSON on stdin</span>', "",
+        "Making a <b>new copy</b> of the workbook and filling in only the answer and reason. The original file stays exactly as it was.");
+      var tr = $("row" + c.row);
+      each(tr.querySelectorAll("td"), function (td) { td.classList.add("rowon"); });
+      tr.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+      var ci = $("c" + c.row + "I"), cr = $("c" + c.row + "R"), wr = $("sheet").parentNode;
+      wr.scrollLeft = wr.scrollWidth;
+      await W(400);
+      ci.classList.add("typing"); ci.textContent = "";
+      for (var n = 1; n <= c.I.length; n++) { ci.textContent = c.I.slice(0, n); await W(stepping ? 0 : 60); }
+      ci.classList.remove("typing"); ci.classList.add("yel"); writes++; await W(250);
+      cr.classList.add("typing"); cr.textContent = "";
+      for (n = 1; n <= c.R.length; n += 2) { cr.textContent = c.R.slice(0, n); await W(stepping ? 0 : 24); }
+      cr.textContent = c.R; cr.classList.remove("typing"); cr.classList.add("yel"); writes++;
+      done[c.row] = { I: c.I, R: c.R, basis: c.basis };
+      await W(300);
+      each(tr.querySelectorAll("td"), function (td) { td.classList.remove("rowon"); });
+      $("xlFx").textContent = "Row " + c.row + ":  Backlog impact = " + c.I + "  ·  Reason = " + c.R;
+      log('<span class="why">cells</span> {"row": ' + c.row + ', "impact": "' + c.I + '", "reason": "' + esc(c.R) + '"} <span class="why">· highlight on</span>', "",
+        "Wrote <b>" + c.I + "</b> and the reason “" + esc(c.R) + "” on row " + c.row + ", both highlighted.");
+      await W(400);
+      var v = $("xlVer"); v.innerHTML = "";
+      var checks = ["row " + c.row + " values match", "highlight on written cells only", "rows above and below unchanged", "other sheets carried over"];
+      for (var k = 0; k < checks.length; k++) { var sp = document.createElement("span"); sp.innerHTML = "<b>✓</b> " + esc(checks[k]); v.appendChild(sp); await W(220); }
+      log('<span class="fn">check_copy.py</span> reopen ✓ values · ✓ highlight · ✓ neighbours · ✓ sheets', "", "Reopened the new file to check it: the right values, highlights only where written, and nothing else moved.");
+      $("xlStatus").textContent = "Saved · " + writes + " cells written · checked ✓";
+    }
+
+    async function run() {
+      if (running) return; running = true; $("runBtn").disabled = true;
+      each(document.querySelectorAll(".pick .pc"), function (b) { b.disabled = true; });
+      var c = CASES[cur]; xlog.innerHTML = ""; $("secBody").innerHTML = ""; $("verdict").hidden = true;
+      $("netLog").innerHTML = ""; pgRead = 0; $("pgCount").textContent = 0;
+      var SK = ".claude/skills/amendment-classifier/scripts", PTH = "~/Downloads/Amendment List - Nov 2026.xlsx";
+      $("cTerm").innerHTML = '<div class="ct-l dim">── Claude Code · amendment-classifier skill ──</div>';
+      var you = term("› ", "you");
+      for (var ti = 1; ti <= PTH.length; ti += 2) { you.innerHTML = '› <span class="path">' + esc(PTH.slice(0, ti)) + "</span>"; await W(stepping ? 0 : 22); }
+      you.innerHTML = '› <span class="path">' + esc(PTH) + "</span>";
+      await W(450);
+      term("⏺ A workbook path on its own is the full request, so I'll classify every unanswered amendment on the list without stopping to ask.", "tool");
+      await W(300);
+      term("⏺ <b>Bash</b>(python3 " + SK + '/find_rows.py "' + esc(PTH) + '")', "tool");
+      term('⎿  {"sheet": "Nov 2026", "amendment_rows": 4, "unanswered": 4}', "res");
+      ROWS.forEach(function (x) { term('   {"row": ' + x.r + ', "id": "' + x.id + '", "customer": "' + esc(x.cust) + '", "impact": "", "reason": ""}', "res"); });
+      await W(400);
+      term("⏺ <b>Bash</b>(" + SK + "/session_check.sh)", "tool"); term("⎿  browser tab ready · signed in to vault.tidewater.example", "res");
+      term("   <span style='color:#8b919c'>(this demo follows one row; a real run works through every row, one read at a time)</span>", "res");
+      term("⏺ <b>Bash</b>(" + SK + '/read_signed.sh "' + c.id + '")', "tool");
+      var ctRes = term("⎿  Running… (working in the browser tab, reading the signed PDF in memory)", "res");
+      live(true);
+      $("vUrl").textContent = "🔒 vault.tidewater.example/search";
+      log("Row " + c.row + " · " + c.id, "xstep", "Row " + c.row + " · amendment " + c.id + " (" + esc(c.cust) + ")");
+      log('<span class="fn">read_signed.sh</span> "' + c.id + '" <span class="why">→ runs page scripts in my signed-in browser tab</span>', "",
+        "Opening the document vault in my own signed-in browser. It can only see what I'm allowed to see.");
+      searchView(c, "", false); await W(500);
+      for (var i = 1; i <= c.id.length; i += 2) { $("kw").textContent = c.id.slice(0, i); await W(stepping ? 0 : 35); }
+      searchView(c, c.id, false);
+      net("DOM", "search box · value = " + c.id, "✓", "typed by script");
+      log('<span class="fn">page script</span> <span class="why">fills the search box with the ID from the row</span>', "", "Typing the amendment ID from the workbook into the search box.");
+      await W(600);
+      searchView(c, c.id, true); $("vUrl").textContent = "🔒 vault.tidewater.example/search?q=" + c.id;
+      $("f_id").classList.add("xmark");
+      net("GET", "/api/search?q=" + c.id, "200", "1 exact match");
+      log('<span class="why">exact ID match →</span> record ' + q(c.key), "", "Found exactly <b>one</b> record with that ID.");
+      await W(900);
+      $("f_id").classList.remove("xmark"); $("f_st").classList.add("xmark");
+      net("GET", "/api/records/" + c.key + "/status", "200", "fully signed ✓");
+      log('<span class="fn">GET /api/records/{key}/status</span> <span class="why">→</span> ' + q("fully_signed"), "", "Checking it's actually signed. Status: <b>Fully signed</b> ✓. Anything still out for signature is skipped.");
+      await W(900);
+      $("f_st").classList.remove("xmark"); $("docSigned").classList.add("xmark");
+      net("GET", "/api/records/" + c.key + "/files", "200", "picked SIGNED · v1");
+      log('<span class="fn">GET /api/records/{key}/files</span> <span class="why">→ keeps the</span> ' + q("SIGNED") + ' <span class="why">file, ignores drafts</span>', "", "Choosing the <b>signed PDF</b>, not the Word draft.");
+      await W(900);
+      net("GET", "short-lived file link · application/pdf", "200", (90 + c.pages * 35) + " KB · in memory");
+      log('<span class="fn">fetch(link)</span> <span class="why">→ PDF bytes held in the page → piped to a text extractor</span>', "", "Opening the PDF in memory and turning it into plain text. <b>Nothing is downloaded or saved.</b>");
+      $("vUrl").textContent = "🔒 vault.tidewater.example/records/" + c.key + "/view";
+      viewer(c); await W(700);
+      pgRead += c.pages; $("pgCount").textContent = pgRead; live(false);
+      ctRes.textContent = '⎿  {"id": "' + c.id + '", "status": "OK", "pages": ' + c.pages + ', "image_only_pages": []}  + ' + c.pages + " pages of text";
+      term("✻ Reading each numbered clause against the decision rules…", "think");
+      log('<span class="why">status</span> <span class="val">OK</span> <span class="why">· ' + c.pages + "/" + c.pages + " pages with text · image_only_pages [] · nothing written to disk</span>", "",
+        "All " + c.pages + " pages have readable text. If a page were only an image, the skill would leave the row blank instead of guessing.");
+      await W(700);
+      $("pre").classList.add("mark");
+      log('<span class="why">page 1 shows</span> ' + q(c.id) + ' <span class="why">= row ID ✓ · amends</span> ' + q(c.base), "",
+        "Page one shows the same ID as the workbook row ✓, so it's the right document. It also names the <b>original agreement</b> it changes (" + c.base + ").");
+      await W(1100); $("pre").classList.remove("mark");
+      log("Reading each clause body, not just the heading", "xstep", "Reading what each numbered clause actually says");
+      var anyYes = false;
+      for (var j = 0; j < c.secs.length; j++) {
+        var s = c.secs[j], el = $("sec" + j), H = "§" + (j + 1) + " " + esc(s.h), Hp = "§" + (j + 1) + " " + esc(s.h.replace(/\.$/, ""));
+        mark(el, "reading", "reading…");
+        secRow(j, s, { does: "<span class='muted'>reading…</span>", rule: "", k: "boil" });
+        await W(900);
+        if (s.k === "compare") {
+          mark(el, "reading", s.tag); secRow(j, s, s);
+          log(H + ' <span class="warn">table replaced, old figures not shown</span>', "", Hp + ": the whole commitment table is rewritten, but the old numbers aren't on the page. <span class=\"warn\">Did it go up, down, or stay the same?</span>");
+          await W(700);
+          live(true);
+          net("DOM", "search box · value = " + c.base, "✓", "original agreement");
+          net("GET", "/api/records/…/status · /files", "200", "SIGNED");
+          net("GET", "short-lived file link · original agreement", "200", "in memory · table only");
+          log('<span class="fn">read_signed.sh</span> "' + c.base + '" <span class="fn">--only commitment</span>', "", "To compare, the skill opens the <b>original agreement</b> and reads only its commitment table.");
+          var bp = document.createElement("div"); bp.className = "pg basepg";
+          bp.innerHTML = '<div class="ph"><span>' + c.base + "</span><span>Original agreement · commitment table only</span><span></span></div><p>" + c.baseText + "</p>";
+          vBody.querySelector(".viewer").appendChild(bp); bp.scrollIntoView({ behavior: reduce ? "auto" : "smooth", block: "nearest" });
+          await W(1300);
+          live(false); var r = c.baseResolve; mark(el, "yes", r.tag); secRow(j, s, r); anyYes = true;
+          log("§" + (j + 1) + ' <span class="why">original Year 2 $1,500,000 → now $2,000,000 →</span> <span class="y">Yes · commitment increased</span>', "",
+            "Original Year 2: $1.5M. Now: $2.0M. The customer committed to <b>$500K more</b>, so <span class=\"y\">backlog changes</span>.");
+        } else if (s.k === "trap") {
+          mark(el, "reading", s.tag);
+          log(H + ' <span class="warn">heading mentions the term, so read the body…</span>', "", Hp + ": the title mentions the Commitment Term, which could mean new dates, <span class=\"warn\">so the skill reads the full clause…</span>");
+          await W(1000);
+          mark(el, "no", "notice period only"); secRow(j, s, Object.assign({}, s, { k: "no" }));
+          log("§" + (j + 1) + ' <span class="why">body: renewal notice 60 → 90 days, “Commitment Term … not changed” →</span> <span class="n">No</span>', "",
+            "It only changes how much notice is needed to stop a renewal. No dates move, so <span class=\"n\">backlog is unaffected</span>.");
+        } else {
+          mark(el, s.k, s.tag); secRow(j, s, s);
+          if (s.k === "yes") anyYes = true;
+          log(H + " " + (s.k === "yes" ? '<span class="y">→ Yes (' + esc(s.tag) + ")</span>" : s.k === "boil" ? '<span class="why">→ boilerplate, ignored</span>' : '<span class="n">→ No (' + esc(s.tag) + ")</span>"), "",
+            Hp + ": " + s.does + (s.k === "yes" ? '. <span class="y">Backlog changes.</span>' : s.k === "boil" ? '. <span class="why">Standard wording, skipped.</span>' : '. <span class="n">Backlog is unaffected.</span>'));
+        }
+        await W(500);
+      }
+      log("Decision", "xstep", "The decision");
+      log('<span class="why">rule: Yes if ANY clause changes the committed amount or the term dates →</span> ' + (anyYes ? '<span class="y">Yes</span>' : '<span class="n">No</span>'), "",
+        "The rule: if <b>any</b> clause changes how much the customer committed to spend, or the dates that commitment covers, backlog is affected. Here: " + (anyYes ? '<span class="y">Yes.</span>' : '<span class="n">No.</span>'));
+      log('<span class="why">one-line reason →</span> ' + q(esc(c.R)), "", "A one-line reason a reviewer can check at a glance: " + q(esc(c.R)) + ".");
+      $("vRule").innerHTML = (c.I === "Yes" ? '<b class="y">Yes, impacts backlog.</b> ' : '<b class="n">No impact on backlog.</b> ') + c.why;
+      $("vRow").innerHTML = "<td>" + c.row + "</td><td class='mono'>" + c.id + "</td><td>" + esc(c.cust) + "</td><td>Amendment</td><td class='yel'>" + c.I + "</td><td class='yel'>" + esc(c.R) + "</td>";
+      $("vBasis").textContent = "Basis in the report: " + c.basis;
+      $("verdict").hidden = false;
+      if (c.baseResolve) { term("⏺ <b>Bash</b>(" + SK + '/read_signed.sh "' + c.base + '" --only commitment)', "tool"); term("⎿  original commitment table (Year 2 $1,500,000)", "res"); }
+      term("⏺ <b>Bash</b>(python3 " + SK + '/save_copy.py "' + esc(PTH) + '" -)', "tool");
+      var wr = term("⎿  writing…", "res");
+      await writeSheet(c);
+      wr.textContent = "⎿  row " + c.row + ': impact "' + c.I + '", reason "' + c.R + '" (highlighted) · checked';
+      term("⏺ <b>Write</b>(Amendment List - Nov 2026 - report.md)", "tool"); term("⎿  saved", "res");
+      term("Amendment List - Nov 2026: classification", "hd");
+      term("<b>Output:</b> Amendment List - Nov 2026 - Classified.xlsx, answer cells highlighted. The original workbook was not edited.", "out");
+      term("<b>Row " + c.row + "</b> · " + c.id + " · " + esc(c.cust) + " · " + (c.I === "Yes" ? '<span class="y">Yes</span>' : '<span class="n">No</span>') + " · " + esc(c.R), "out");
+      term("<b>Basis:</b> " + esc(c.basis), "out");
+      term("<b>Needs a look:</b> none · <b>Left blank:</b> none", "out");
+      running = false; stepping = false; queue = []; $("runBtn").disabled = false;
+      each(document.querySelectorAll(".pick .pc"), function (b) { b.disabled = false; });
+    }
+    $("runBtn").addEventListener("click", function () { stepping = false; run(); });
+    each(document.querySelectorAll(".pick .pc"), function (b) {
+      b.addEventListener("click", function () {
+        if (running) return;
+        each(document.querySelectorAll(".pick .pc"), function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        cur = +b.getAttribute("data-c");
+        xlog.innerHTML = '<div class="xln dim">Press Run review, or Step › to move one step at a time.</div>';
+        $("secBody").innerHTML = '<tr><td colspan="5" class="muted">Rows appear here as each numbered clause is read.</td></tr>'; $("verdict").hidden = true;
+        searchView(CASES[cur], "", false);
+      });
+    });
+    searchView(CASES[0], "", false);
+  })();
+
+  /* ---------- architecture ---------- */
+  (function () {
+    var svg = $("archSvg");
+    var GC = { io: "var(--n)", orch: "var(--a)", read: "var(--b)", out: "var(--good)" };
+    var N = [
+      { id: "P", x: 20, y: 60, g: "io", t: "You", p: "type a file path", k: "~/Downloads/<list>.xlsx",
+        plain: "You give it the month's workbook path. That's the whole instruction.",
+        tech: "A bare .xlsx path is treated as the full request and the go-ahead. The read-only helper scripts are pre-approved in the project settings, so the run isn't interrupted by permission prompts." },
+      { id: "R", x: 20, y: 170, g: "io", t: "Skill rules", p: "method + decision rules", k: "SKILL.md",
+        plain: "One file holds the method: the steps, the Yes/No rules I wrote, and the short wording used for reasons.",
+        tech: "The skill file defines the five steps, the clause categories that count as Yes, the ones that are always No, the ordering rule for the reason text, and the conditions for leaving a row blank." },
+      { id: "Rp", x: 20, y: 280, g: "io", t: "Report", p: "totals + basis per row", k: "<list> - report.md",
+        plain: "A short summary: how many Yes and No, the basis for each answer, and anything left blank or flagged.",
+        tech: "A markdown table of row, ID, customer, answer, reason and basis, followed by flagged rows and blank rows with the reason each one was skipped." },
+      { id: "M", x: 20, y: 390, g: "io", t: "Amendment list", p: "the month's workbook", k: "read-only open",
+        plain: "The monthly workbook. The skill reads it but never changes it.",
+        tech: "Opened read-only. A helper finds the sheet for the month, keeps rows whose type is Amendment and whose answer cells are empty, and pulls the document link from each row." },
+      { id: "O", x: 240, y: 170, g: "orch", t: "Main agent", p: "runs the five steps", k: "Claude Code + skill",
+        plain: "The coordinator. It lists the rows, has each amendment read, applies the rules and has the results written and checked.",
+        tech: "Runs steps one to five without pausing. For long lists it hands rows to subagents in small batches, one batch at a time, so its own context stays small, and spot-checks the first answer from each batch." },
+      { id: "S", x: 460, y: 60, g: "read", t: "Reader", p: "fetches one amendment", k: "read_signed.sh",
+        plain: "A tool that gets one signed amendment out of the document vault and hands back its text.",
+        tech: "Returns a status (OK, SKIPPED, MISMATCH, IMAGE_ONLY or FAILED) followed by the text with page furniture stripped. It retries once and has an option to read only the commitment table of an original agreement." },
+      { id: "C", x: 680, y: 60, g: "read", t: "Browser tab", p: "my signed-in session", k: "page scripts",
+        plain: "My own browser, already signed in, so the skill sees exactly what I can see and nothing more.",
+        tech: "Scripts run inside the open tab and reuse its session, so no passwords or tokens are stored. There's one shared tab, which keeps reads strictly one at a time." },
+      { id: "D", x: 905, y: 60, g: "read", t: "Document vault", p: "where signed copies live", k: "search · status · files",
+        plain: "Where every signed amendment is stored, behind a sign-in.",
+        tech: "The record must match the row's ID and show a fully signed status. From the file list, only the signed PDF is used and drafts are ignored. The vault then returns a short-lived link to that file." },
+      { id: "B", x: 680, y: 170, g: "read", t: "PDF in memory", p: "never downloaded", k: "fetch() → bytes",
+        plain: "The signed PDF is opened inside the browser's memory. It never lands in a Downloads folder.",
+        tech: "The page fetches the file and passes the bytes straight back to the reader. Nothing is written to disk at any point." },
+      { id: "E", x: 460, y: 170, g: "read", t: "Text extractor", p: "PDF → plain text", k: "stdin pipe",
+        plain: "Turns the PDF into readable text, page by page.",
+        tech: "Bytes arrive over a pipe. It reports a page count and lists any pages that are only images, so those are flagged rather than guessed." },
+      { id: "T", x: 460, y: 280, g: "read", t: "Text in output", p: "never saved to a file", k: "stdout only",
+        plain: "The text exists only in the tool's output, which the agent reads directly.",
+        tech: "The skill forbids redirecting or copying reader output to files. Before deciding anything, the ID printed on page one must match the workbook row." },
+      { id: "A", x: 680, y: 280, g: "out", t: "Decide", p: "apply the rules", k: "clause rules · compare",
+        plain: "Reads every numbered clause and asks: does this change the committed amount or the term dates? Then writes a one-line reason.",
+        tech: "Classifies each non-boilerplate clause by its body, not its heading. If a commitment table is restated, it reads the original agreement's table and compares the same year. If that isn't possible, it marks the row for a person to check." },
+      { id: "W", x: 240, y: 390, g: "out", t: "Writer", p: "fills two cells per row", k: "save_copy.py",
+        plain: "Copies the workbook and writes the answers into the copy, highlighted.",
+        tech: "Takes the results as JSON, writes only the answer and reason cells, carries every other sheet and cell over unchanged, and adds a numbered suffix instead of overwriting an existing file." },
+      { id: "V", x: 460, y: 390, g: "out", t: "Checker", p: "verifies the new file", k: "check_copy.py",
+        plain: "Reopens the new file and confirms every answer landed in the right place and nothing else moved.",
+        tech: "Checks each written value and highlight, compares neighbouring rows against the source, and confirms the same sheets exist. Any failure sends it back to the writer." },
+      { id: "F", x: 680, y: 390, g: "io", t: "New workbook", p: "answers highlighted", k: "<list> - Classified.xlsx",
+        plain: "A copy of the month's list with the answers filled in, ready for the team.",
+        tech: "Saved next to the original, which is never opened for writing." }
+    ];
+    var E = [
+      { id: "P-O", d: "M190,92 H325 V170" },
+      { id: "R-O", d: "M190,202 H240" },
+      { id: "O-S", d: "M410,186 H432 V92 H460", l: "per row", lx: 470, ly: 52 },
+      { id: "S-C", d: "M630,92 H680" },
+      { id: "C-D", d: "M850,92 H905", l: "requests", lx: 877, ly: 84 },
+      { id: "D-B", d: "M990,124 V202 H850", l: "signed PDF", lx: 940, ly: 194 },
+      { id: "B-E", d: "M680,202 H630", l: "pipe", lx: 655, ly: 194 },
+      { id: "E-T", d: "M545,234 V280" },
+      { id: "T-A", d: "M630,312 H680" },
+      { id: "A-O", d: "M765,344 V366 H368 V234", l: "answer + reason", lx: 566, ly: 360 },
+      { id: "O-W", d: "M325,234 V390" },
+      { id: "O-Rp", d: "M300,234 V312 H190" },
+      { id: "M-W", d: "M190,422 H240" },
+      { id: "W-V", d: "M410,422 H460" },
+      { id: "V-W", d: "M545,454 V474 H325 V454", l: "fix and re-check", lx: 435, ly: 490 },
+      { id: "V-F", d: "M630,422 H680" }
+    ];
+    var WALK = [
+      { n: ["P"], e: [], c: "<b>1.</b> You paste one thing: <code>~/Downloads/Amendment List - Nov 2026.xlsx</code>." },
+      { n: ["O", "R", "M"], e: ["P-O", "R-O"], c: "<b>2.</b> The main agent loads the skill's rules and lists the amendment rows that don't have an answer yet." },
+      { n: ["S"], e: ["O-S"], c: "<b>3.</b> For one row, it calls the reader with the amendment ID and the document link from that row." },
+      { n: ["C"], e: ["S-C"], c: "<b>4.</b> The reader works inside your signed-in browser tab. No passwords are stored, and one tab means one read at a time." },
+      { n: ["D"], e: ["C-D"], c: "<b>5.</b> In the vault it confirms the ID, checks the status is <b>fully signed</b>, and picks the signed PDF over any drafts." },
+      { n: ["B"], e: ["D-B"], c: "<b>6.</b> The signed PDF is fetched into the page's memory. <b>Nothing is downloaded.</b>" },
+      { n: ["E"], e: ["B-E"], c: "<b>7.</b> The bytes are piped to a text extractor, which flags any pages that are only images." },
+      { n: ["T"], e: ["E-T"], c: "<b>8.</b> The text appears only in the tool output. <b>No text file is ever written.</b>" },
+      { n: ["A"], e: ["T-A"], c: "<b>9.</b> Every numbered clause is classified: does it change the committed amount or the term dates? Restated tables are compared with the original agreement." },
+      { n: ["O"], e: ["A-O"], c: "<b>10.</b> The answer, the reason and the basis go back to the main agent, which moves on to the next row." },
+      { n: ["W", "M"], e: ["O-W", "M-W"], c: "<b>11.</b> When every row is decided, the writer copies the workbook and fills only the answer and reason cells, highlighted." },
+      { n: ["V"], e: ["W-V", "V-W"], c: "<b>12.</b> The checker reopens the copy: right values, highlights only where written, neighbours unchanged." },
+      { n: ["F"], e: ["V-F"], c: "<b>13.</b> The new workbook is saved next to the original, which was never edited." },
+      { n: ["Rp"], e: ["O-Rp"], c: "<b>14.</b> Last, the report: totals, the basis for every row, and anything left blank or flagged. <b>Done.</b>" }
+    ];
+    var defs = svgEl(svg, "defs", {});
+    [["arw", "var(--axis)"], ["arwOn", "var(--a)"]].forEach(function (mk) {
+      var m = svgEl(defs, "marker", { id: mk[0], viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" });
+      svgEl(m, "path", { d: "M0,0 L10,5 L0,10 z", fill: mk[1] });
+    });
+    function boundary(x, y, w, h, label, lx, ly, anchor) {
+      svgEl(svg, "rect", { x: x, y: y, width: w, height: h, rx: 14, fill: "none", stroke: "var(--axis)", "stroke-width": 1.5, "stroke-dasharray": "6 5" });
+      svgEl(svg, "text", { x: lx, y: ly, "text-anchor": anchor || "start", "font-size": 12, "font-weight": 600, fill: "var(--muted)" }, label);
+    }
+    boundary(8, 36, 874, 458, "💻 My laptop", 16, 28);
+    boundary(668, 46, 194, 194, "My signed-in browser", 765, 258, "middle");
+    boundary(893, 36, 194, 104, "🔒 Document vault (sign-in)", 990, 28, "middle");
+
+    var edgeEls = {};
+    E.forEach(function (e) {
+      var p = svgEl(svg, "path", { d: e.d, fill: "none", stroke: "var(--axis)", "stroke-width": 2, "marker-end": "url(#arw)", "stroke-linejoin": "round" });
+      var t = e.l ? svgEl(svg, "text", { x: e.lx, y: e.ly, "text-anchor": "middle", "font-size": 11, fill: "var(--muted)" }, e.l) : null;
+      edgeEls[e.id] = { p: p, t: t };
+    });
+    var nodeEls = {}, byId = {};
+    N.forEach(function (n) {
+      byId[n.id] = n;
+      var g = svgEl(svg, "g", { "class": "node", tabindex: 0, role: "button", "aria-label": n.t + ". " + n.plain });
+      var r = svgEl(g, "rect", { x: n.x, y: n.y, width: 170, height: 64, rx: 12, fill: "var(--surface)", stroke: "var(--border)", "stroke-width": 1.5 });
+      svgEl(g, "rect", { x: n.x + 8, y: n.y + 14, width: 5, height: 36, rx: 2.5, fill: GC[n.g] });
+      svgEl(g, "text", { x: n.x + 92, y: n.y + 28, "text-anchor": "middle", "font-size": 14, "font-weight": 700, fill: "var(--ink)" }, n.t);
+      var sub = svgEl(g, "text", { x: n.x + 92, y: n.y + 47, "text-anchor": "middle", "font-size": 11.5, fill: "var(--muted)" }, n.p);
+      nodeEls[n.id] = { g: g, r: r, sub: sub };
+      g.addEventListener("click", function () { stopWalk(); focusNode(n.id); });
+      g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); stopWalk(); focusNode(n.id); } });
+    });
+    var GROUP = { io: "Input / output", orch: "Orchestration", read: "Reading the amendment", out: "Deciding and writing" };
+    function detail(n) {
+      $("archDetail").innerHTML = '<div class="eyebrow" style="color:' + GC[n.g] + '">' + GROUP[n.g] + "</div>" +
+        '<h3 style="font-size:18px">' + esc(n.t) + ' <small class="muted mono" style="font-weight:400">' + esc(n.k) + "</small></h3>" +
+        '<p><b>In plain English.</b> <span class="ink2">' + esc(n.plain) + "</span></p>" +
+        '<p><b>Technically.</b> <span class="ink2">' + esc(n.tech) + "</span></p>";
+    }
+    function paint(onNodes, onEdges, dim) {
+      N.forEach(function (n) {
+        var el = nodeEls[n.id], on = onNodes.indexOf(n.id) >= 0;
+        el.r.setAttribute("stroke", on ? "var(--a)" : "var(--border)");
+        el.r.setAttribute("stroke-width", on ? 3 : 1.5);
+        el.g.style.opacity = dim && !on ? .35 : 1;
+      });
+      E.forEach(function (e) {
+        var el = edgeEls[e.id], on = onEdges.indexOf(e.id) >= 0;
+        el.p.setAttribute("stroke", on ? "var(--a)" : "var(--axis)");
+        el.p.setAttribute("stroke-width", on ? 3 : 2);
+        el.p.setAttribute("marker-end", on ? "url(#arwOn)" : "url(#arw)");
+        el.p.style.opacity = dim && !on ? .3 : 1;
+        if (el.t) { el.t.style.opacity = dim && !on ? .3 : 1; el.t.setAttribute("fill", on ? "var(--a)" : "var(--muted)"); }
+      });
+    }
+    function focusNode(id) {
+      var ins = amap(E.filter(function (e) { var p = e.id.split("-"); return p[0] === id || p[1] === id; }), function (e) { return e.id; });
+      paint([id], ins, true); detail(byId[id]);
+      $("archCaption").innerHTML = "<b>" + esc(byId[id].t) + "</b> and its connections are highlighted. Click empty space to reset.";
+    }
+    svg.addEventListener("click", function (ev) { if (!ev.target.closest(".node")) { stopWalk(); paint([], [], false); $("archCaption").textContent = "Click a box to see what it does, or follow one amendment through the system."; } });
+    var step = -1, timer = null;
+    function showStep(i) {
+      step = i; var w = WALK[i];
+      paint(w.n, w.e, true); detail(byId[w.n[0]]);
+      $("archCaption").innerHTML = w.c;
+      $("archPrev").disabled = i <= 0; $("archNext").disabled = i >= WALK.length - 1;
+    }
+    function stopWalk() { if (timer) { clearInterval(timer); timer = null; } $("archPlay").textContent = "▶ Follow one amendment"; }
+    $("archPlay").addEventListener("click", function () {
+      if (timer) { stopWalk(); return; }
+      showStep(step >= WALK.length - 1 || step < 0 ? 0 : step);
+      if (reduce) return;
+      $("archPlay").textContent = "❚❚ Pause";
+      timer = setInterval(function () { if (step >= WALK.length - 1) { stopWalk(); return; } showStep(step + 1); }, 3200);
+    });
+    $("archPrev").addEventListener("click", function () { stopWalk(); if (step > 0) showStep(step - 1); });
+    $("archNext").addEventListener("click", function () { stopWalk(); if (step < WALK.length - 1) showStep(step + 1); });
+    function setLabels(tech) {
+      N.forEach(function (n) {
+        var s = nodeEls[n.id].sub; s.textContent = tech ? n.k : n.p;
+        s.setAttribute("font-family", tech ? "ui-monospace, Menlo, monospace" : "inherit");
+        s.setAttribute("font-size", tech ? 10.5 : 11.5);
+      });
+      $("lblPlain").setAttribute("aria-pressed", String(!tech)); $("lblTech").setAttribute("aria-pressed", String(tech));
+    }
+    $("lblPlain").addEventListener("click", function () { setLabels(false); });
+    $("lblTech").addEventListener("click", function () { setLabels(true); });
+    setLabels(false);
+  })();
+
+  /* ---------- five steps ---------- */
+  (function () {
+    var STEPS = [
+      { t: "Find the rows", s: "unanswered amendments", h: "Step 1 · Find the rows that need an answer",
+        b: ["Opens the workbook read-only and finds the sheet for the month.", "Keeps rows whose type is Amendment and whose answer cells are still empty, along with each row's document link.", "Groups rows that share an amendment ID, so each document is read only once.", "If every row already has an answer, it says so and stops."] },
+      { t: "Check the session", s: "browser + sign-in", h: "Step 2 · Check the browser session",
+        b: ["Confirms a browser tab is open on the document vault, and opens one if it isn't.", "If the sign-in has expired, it asks me to sign in again. That's the only time a person touches the browser.", "Confirms the text extractor is available before any reading starts."] },
+      { t: "Read", s: "one at a time, in memory", h: "Step 3 · Read each signed amendment",
+        b: ["Reads one amendment at a time through a single tab, never in parallel.", "Carries on only when the status is OK. Skipped, mismatched, image-only or failed reads leave the row blank and go in the report.", "Long lists are split into small batches handled by subagents one after another, and the first answer of each batch is spot-checked.", "No PDF and no text file is ever saved."] },
+      { t: "Decide", s: "Yes / No + reason", h: "Step 4 · Decide the answer and the reason",
+        b: ["Yes if any clause changes the committed amount or the commitment's start or end date.", "No for rate or price-list changes, discounts, credits, billing accounts, notice terms, payment terms, data terms and corrections.", "If a commitment table is restated, it compares the same year in the original agreement.", "The reason is one line: what drove a Yes comes first, followed by anything else that changed."] },
+      { t: "Write & report", s: "new copy + checks", h: "Step 5 · Write, check, report",
+        b: ["Saves a new workbook next to the original and never overwrites. If the name is taken, it adds a number.", "Writes only the answer and reason cells, each highlighted, and carries everything else over unchanged.", "Reopens the copy to check values, highlights and neighbouring rows.", "Saves a report with totals, the basis for every row, and anything flagged or left blank."] }
+    ];
+    var wrap = $("steps"), det = $("stepDetail"), cur = 0, walking = false;
+    STEPS.forEach(function (st, i) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "step";
+      b.innerHTML = '<span class="n">' + (i + 1) + "</span><b>" + esc(st.t) + "</b><small>" + esc(st.s) + "</small>";
+      b.addEventListener("click", function () { walking = false; show(i); }); wrap.appendChild(b);
+    });
+    function show(i) {
+      cur = i;
+      each(wrap.children, function (b, j) { b.classList.toggle("on", j === i); b.classList.toggle("done", walking && j < i); b.setAttribute("aria-current", j === i ? "step" : "false"); });
+      var st = STEPS[i];
+      det.innerHTML = "<h3>" + esc(st.h) + "</h3><ul>" + amap(st.b, function (x) { return "<li>" + esc(x) + "</li>"; }).join("") + "</ul>";
+      $("prevBtn").disabled = i === 0; $("nextBtn").disabled = i === STEPS.length - 1;
+    }
+    $("walkBtn").addEventListener("click", function () { walking = true; show(0); });
+    $("prevBtn").addEventListener("click", function () { if (cur > 0) show(cur - 1); });
+    $("nextBtn").addEventListener("click", function () { if (cur < STEPS.length - 1) show(cur + 1); });
+    show(0);
+  })();
+
+  /* ---------- build an amendment ---------- */
+  (function () {
+    var CL = [
+      { id: "ext", y: "term", lab: "Term extended", t: "Commitment term extended (the end date moves later)" },
+      { id: "short", y: "term", lab: "Term shortened", t: "Commitment term shortened or ended early" },
+      { id: "inc", y: "amt", lab: "Commitment increased", t: "Committed amount raised" },
+      { id: "dec", y: "amt", lab: "Commitment reduced", t: "Committed amount lowered or removed" },
+      { id: "price", n: "unit rates", t: "Unit rates or price list changed" },
+      { id: "disc", n: "discount %", t: "Discount percentage changed" },
+      { id: "cred", n: "service credit", t: "One-time service credit granted" },
+      { id: "acct", n: "billing accounts", t: "Billing accounts added or removed" },
+      { id: "notice", n: "notice terms", t: "Renewal notice period or notice address changed" },
+      { id: "pay", n: "payment terms", t: "Invoicing or payment timing changed" },
+      { id: "data", n: "data terms", t: "Data-protection or security terms added" },
+      { id: "boil", boiler: true, t: "Counterparts, Entire Agreement, Confidentiality (boilerplate)" }
+    ];
+    var list = $("clauseList");
+    CL.forEach(function (s) {
+      var l = document.createElement("label");
+      l.innerHTML = '<input type="checkbox" value="' + s.id + '"' + (s.id === "price" || s.id === "disc" || s.id === "boil" ? " checked" : "") + "> <span>" + esc(s.t) + (s.y ? ' <small class="muted">· changes backlog</small>' : "") + "</span>";
+      list.appendChild(l);
+    });
+    function upd() {
+      var on = [];
+      each(list.querySelectorAll("input"), function (x) { if (x.checked) on.push(CL.filter(function (s) { return s.id === x.value; })[0]); });
+      var ys = on.filter(function (s) { return s.y; }), ns = amap(on.filter(function (s) { return s.n; }), function (s) { return s.n; });
+      var I, R, why;
+      if (!on.filter(function (s) { return !s.boiler; }).length) { I = "–"; R = "–"; why = "Tick at least one clause that isn't boilerplate."; }
+      else if (ys.length) {
+        I = "Yes";
+        var hasT = ys.some(function (s) { return s.y === "term"; }), hasA = ys.some(function (s) { return s.y === "amt"; });
+        if (hasT && hasA) { R = "Term and commitment changed"; why = "Both the dates and the committed amount move, so backlog changes on two counts."; }
+        else if (hasT) { R = amap(ys, function (s) { return s.lab; }).join(" and "); why = "The commitment's dates move, so the amount still to be earned changes."; }
+        else { R = amap(ys, function (s) { return s.lab; }).join(" and "); why = "The committed amount itself changes, so backlog changes by the difference."; }
+        if (ns.length) { R += "; also: " + ns.join(", "); why += " Other changes are listed after the reason for the Yes."; }
+      } else {
+        I = "No"; R = (ns.length === 1 && ns[0] === "billing accounts") ? "Billing accounts added" : "No commitment or term change: " + ns.join(", ");
+        why = "Nothing touches the committed amount or the term dates. These changes can matter to the customer, but backlog stays the same.";
+        if (on.some(function (s) { return s.id === "price" || s.id === "disc"; })) why += " Price and discount changes are the most common false Yes: paying less per unit doesn't shrink the commitment.";
+      }
+      if (on.some(function (s) { return s.boiler; }) && I !== "–") why += " Boilerplate is ignored.";
+      var c = $("outI"); c.textContent = I; c.className = "chip " + (I === "Yes" ? "yes" : I === "No" ? "no" : "");
+      $("outR").textContent = R; $("outWhy").textContent = why;
+    }
+    list.addEventListener("change", upd); upd();
+  })();
+
+  /* ---------- restated tables ---------- */
+  (function () {
+    var sB = $("sBase"), sA = $("sAmd"), ok = $("cmpOk"), svg = $("cmpSvg");
+    function m(x) { return "$" + (+x).toFixed(2).replace(/\.?0+$/, "") + "M"; }
+    function upd() {
+      var b = +sB.value, a = +sA.value; $("vBase").textContent = (+b).toFixed(2).replace(/\.?0+$/, ""); $("vAmd").textContent = (+a).toFixed(2).replace(/\.?0+$/, "");
+      while (svg.firstChild) svg.removeChild(svg.firstChild);
+      var top = 10, Wd = 260, L = 120;
+      [["Original", b, "var(--n)"], ["This amendment", a, "var(--b)"]].forEach(function (r, i) {
+        var y = 16 + i * 54, w = Math.max(2, r[1] / top * Wd);
+        svgEl(svg, "text", { x: L - 10, y: y + 21, "text-anchor": "end", "font-size": 12.5, fill: "var(--ink-2)" }, r[0]);
+        svgEl(svg, "rect", { x: L, y: y, width: w, height: 32, rx: 5, fill: r[2] });
+        svgEl(svg, "text", { x: L + w + 8, y: y + 21, "font-size": 12.5, "font-weight": 700, fill: "var(--ink)" }, m(r[1]));
+      });
+      var I, R, why, flag = false;
+      if (!ok.checked) { I = "Yes"; R = "Commitment table replaced; not compared"; flag = true; why = "The table was replaced but the original couldn't be read, so the skill can't say which way it moved. It answers Yes to be safe and flags the row for a person to check."; }
+      else if (a > b) { I = "Yes"; R = "Commitment increased (Year 2 " + m(b) + " → " + m(a) + ")"; why = "Same contract year, a higher committed amount."; }
+      else if (a < b) { I = "Yes"; R = "Commitment reduced (Year 2 " + m(b) + " → " + m(a) + ")"; why = "Same contract year, a lower committed amount. A reduction changes backlog just as much as an increase."; }
+      else { I = "No"; R = "Commitment table restated, figures unchanged"; flag = true; why = "The table was rewritten, but every figure matches the original. It's a No, flagged so a person can confirm."; }
+      var c = $("cmpI"); c.textContent = I + (flag ? " · flagged" : ""); c.className = "chip " + (I === "Yes" ? "yes" : "no");
+      $("cmpR").textContent = R; $("cmpWhy").textContent = why;
+    }
+    [sB, sA].forEach(function (x) { x.addEventListener("input", upd); }); ok.addEventListener("change", upd); upd();
+  })();
+
+  /* ---------- misleading headings ---------- */
+  (function () {
+    var H = [
+      ["4. Commitment Term; Renewal.", "“…either party may decline renewal by giving 90 days’ written notice, instead of 60 days’. The Commitment Term is not changed.” Only the notice period moves.", "No", "Renewal notice 60 → 90 days"],
+      ["2. Annual Commitment.", "“…the table in Section 3.1 is replaced with: Year 1 $800,000, Year 2 $800,000…” Compared with the original agreement, every year is identical.", "No", "Commitment table restated, figures unchanged (flagged)"],
+      ["3. Pricing; Discount Period.", "“…the promotional discount applies through March 31, 2027.” That's the window for a discount, not the commitment term.", "No", "No commitment or term change: discount %"],
+      ["1. Definitions.", "“…‘Commitment End Date’ means December 31, 2028.” The original said December 31, 2027. A definitions clause quietly moved the term.", "Yes", "Term extended 12 months (to Dec 31, 2028)"]
+    ];
+    var list = $("headList");
+    H.forEach(function (h, i) {
+      var b = document.createElement("button"); b.type = "button"; b.className = "btn"; b.style.textAlign = "left"; b.style.padding = "12px 14px";
+      b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "hAns" + i);
+      b.innerHTML = "<b>" + esc(h[0]) + '</b> <small class="muted">(click to read the body)</small><span class="ans" id="hAns' + i + '" hidden><br><span class="ink2" style="font-style:italic">' + esc(h[1]) + '</span><br><span class="chip ' + (h[2] === "Yes" ? "yes" : "no") + '" style="margin-top:8px">' + h[2] + '</span> <span class="cell fill" style="margin-top:8px;white-space:normal">' + esc(h[3]) + "</span></span>";
+      b.addEventListener("click", function () { var a = b.querySelector(".ans"), open = a.hidden; a.hidden = !open; b.setAttribute("aria-expanded", String(open)); });
+      list.appendChild(b);
+    });
+  })();
+
+  /* ---------- report table ---------- */
+  $("repBody").innerHTML = amap(REPORT, function (r) {
+    return "<tr><td>" + r.r + "</td><td class='mono' style='white-space:nowrap'>" + r.id + "</td><td>" + esc(r.cust) + "</td><td>" + (r.I ? '<span class="chip ' + (r.I === "Yes" ? "yes" : "no") + '">' + r.I + "</span>" : "–") + "</td><td>" + (r.R ? esc(r.R) : "<span class='muted'>left blank</span>") + "</td><td class='ink2' style='font-size:13px'>" + esc(r.basis) + "</td></tr>";
+  }).join("");
+
+  /* ---------- in-browser .xlsx writer (stored zip, no compression) ---------- */
+  (function () {
+    var enc = new TextEncoder();
+    var CRC = (function () { var t = new Uint32Array(256); for (var n = 0; n < 256; n++) { var c = n; for (var k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+    function crc32(u8) { var c = 0xFFFFFFFF; for (var i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+    function zip(files) {
+      var parts = [], central = [], offset = 0;
+      files.forEach(function (f) {
+        var name = enc.encode(f.name), data = enc.encode(f.data), crc = crc32(data);
+        var h = new DataView(new ArrayBuffer(30));
+        h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, 0, true);
+        h.setUint16(10, 0, true); h.setUint16(12, 0x5C21, true); h.setUint32(14, crc, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true);
+        h.setUint16(26, name.length, true); h.setUint16(28, 0, true);
+        parts.push(new Uint8Array(h.buffer), name, data);
+        var c = new DataView(new ArrayBuffer(46));
+        c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, 0, true);
+        c.setUint16(12, 0, true); c.setUint16(14, 0x5C21, true); c.setUint32(16, crc, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true);
+        c.setUint16(28, name.length, true); c.setUint16(30, 0, true); c.setUint16(32, 0, true); c.setUint16(34, 0, true); c.setUint16(36, 0, true); c.setUint32(38, 0, true); c.setUint32(42, offset, true);
+        central.push(new Uint8Array(c.buffer), name);
+        offset += 30 + name.length + data.length;
+      });
+      var cdSize = 0; central.forEach(function (p) { cdSize += p.length; });
+      var e = new DataView(new ArrayBuffer(22));
+      e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cdSize, true); e.setUint32(16, offset, true);
+      return new Blob(parts.concat(central, [new Uint8Array(e.buffer)]), { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
+    }
+    function x(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+    function colName(i) { return String.fromCharCode(65 + i); }
+    function sheetXml(rows, widths) {
+      var cols = "<cols>" + amap(widths, function (w, i) { return '<col min="' + (i + 1) + '" max="' + (i + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + "</cols>";
+      var body = amap(rows, function (r, ri) {
+        return '<row r="' + (ri + 1) + '">' + amap(r, function (cell, ci) {
+          var v = cell && typeof cell === "object" ? cell : { v: cell, s: 0 };
+          if (v.v === "" || v.v == null) return v.s ? '<c r="' + colName(ci) + (ri + 1) + '" s="' + v.s + '"/>' : "";
+          return '<c r="' + colName(ci) + (ri + 1) + '" t="inlineStr"' + (v.s ? ' s="' + v.s + '"' : "") + '><is><t xml:space="preserve">' + x(v.v) + "</t></is></c>";
+        }).join("") + "</row>";
+      }).join("");
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' + cols + "<sheetData>" + body + "</sheetData></worksheet>";
+    }
+    function build() {
+      var Y = 1, B = 2;
+      var head = amap(["Amendment ID", "Customer", "Amends", "Type", "Document", "Backlog impact", "Reason"], function (h) { return { v: h, s: B }; });
+      var list = [head].concat(amap(REPORT, function (r) {
+        return [r.id, r.cust, r.base, "Amendment", "(link)", r.I ? { v: r.I, s: Y } : "", r.R ? { v: r.R, s: Y } : ""];
+      }));
+      var rep = [amap(["Row", "Amendment ID", "Customer", "Impact", "Reason", "Basis"], function (h) { return { v: h, s: B }; })].concat(amap(REPORT, function (r) {
+        return [String(r.r), r.id, r.cust, r.I || "(left blank)", r.R, r.basis];
+      }));
+      rep.push([]); rep.push(["Demo data is fictional (Tidewater Cloud Services). Generated in the browser."]);
+      var files = [
+        { name: "[Content_Types].xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/worksheets/sheet2.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>' },
+        { name: "_rels/.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>' },
+        { name: "xl/workbook.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="Nov 2026" sheetId="1" r:id="rId1"/><sheet name="Report" sheetId="2" r:id="rId2"/></sheets></workbook>' },
+        { name: "xl/_rels/workbook.xml.rels", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet2.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>' },
+        { name: "xl/styles.xml", data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFFFFF00"/><bgColor indexed="64"/></patternFill></fill></fills><borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders><cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/><xf numFmtId="0" fontId="0" fillId="2" borderId="0" xfId="0" applyFill="1"/><xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>' },
+        { name: "xl/worksheets/sheet1.xml", data: sheetXml(list, [16, 22, 16, 12, 11, 15, 58]) },
+        { name: "xl/worksheets/sheet2.xml", data: sheetXml(rep, [6, 16, 22, 12, 58, 70]) }
+      ];
+      return zip(files);
+    }
+    $("dlBtn").addEventListener("click", function () {
+      var url = URL.createObjectURL(build()), a = document.createElement("a");
+      a.href = url; a.download = "Amendment List - Nov 2026 - Classified.xlsx";
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      $("dlNote").textContent = "Downloaded. Open it to see the highlighted answer cells and a Report sheet.";
+    });
+  })();
+})();
+</script>
+</body>
+</html>

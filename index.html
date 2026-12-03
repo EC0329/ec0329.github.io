@@ -220,8 +220,8 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
 <main class="wrap">
   <section id="projects"><h2>Projects</h2>
   <div class="cards">
-    <a data-short="Open-source Agent" class="card" href="https://github.com/ec2903/ai-contract-review-agent" target="_blank" rel="noopener">
-      <span class="status live">Open source</span>
+    <a data-short="Open-source Agent" class="card" href="projects/contract-review-agent.html">
+      <span class="status live">Live demo · open source</span>
       <h3>AI Contract Review Agent</h3>
       <p>Reviews pricing agreements and fills in a review workbook. It extracts the commercial terms, checks them against a rulebook and flags anything outside the expected ranges.</p>
       <ul>
@@ -230,11 +230,11 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
         <li>Runnable demo with a fictional company and synthetic contracts, plus unit tests</li>
       </ul>
       <div class="tags"><span>Python</span><span>Claude</span><span>Rules engine</span><span>openpyxl</span><span>Tests</span></div>
-      <div class="go">View on GitHub <span>→</span></div>
+      <div class="go">Open project <span>→</span></div>
     </a>
 
-    <div data-short="Fund Requests" class="card">
-      <span class="status soon">Work project</span>
+    <a data-short="Fund Requests" class="card" href="projects/fund-request-classification.html">
+      <span class="status live">Live demo</span>
       <h3>Fund Request Classification</h3>
       <p>Picks the accounting treatment (expense vs contra revenue) for partner fund requests. I designed the weighted, multi-criteria rules, then helped build an app that researches the requests the rules can't settle.</p>
       <ul>
@@ -243,10 +243,11 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
         <li>Replaced a manual, spreadsheet-heavy daily review</li>
       </ul>
       <div class="tags"><span>Rules design</span><span>LLM + web search</span><span>Human in the loop</span></div>
-    </div>
+      <div class="go">Open project <span>→</span></div>
+    </a>
 
-    <div data-short="Pricing Agreements" class="card">
-      <span class="status soon">Work project</span>
+    <a data-short="Pricing Agreements" class="card" href="projects/contract-review-agent.html">
+      <span class="status live">Live demo</span>
       <h3>Pricing Agreement Review Agent</h3>
       <p>Reviews every pricing agreement assigned to a reviewer and fills in the team's monthly review workbook. Built in two versions, one in Claude Code and one in Kiro.</p>
       <ul>
@@ -255,10 +256,11 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
         <li>A custom MCP tool merges every reviewer's workbook into one team file</li>
       </ul>
       <div class="tags"><span>Claude Code</span><span>Kiro</span><span>Subagents</span><span>MCP</span><span>openpyxl</span></div>
-    </div>
+      <div class="go">Open project <span>→</span></div>
+    </a>
 
-    <div data-short="Amendments" class="card">
-      <span class="status soon">Work project</span>
+    <a data-short="Amendments" class="card" href="projects/amendment-classifier.html">
+      <span class="status live">Live demo</span>
       <h3>Contract Amendment Classifier</h3>
       <p>Decides whether each amendment on a monthly list changes the committed value or the term, and writes the answer and the reason.</p>
       <ul>
@@ -267,10 +269,11 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
         <li>Writes to a new copy of the workbook, so the original is never touched</li>
       </ul>
       <div class="tags"><span>Claude Code skill</span><span>Browser automation</span><span>Excel</span></div>
-    </div>
+      <div class="go">Open project <span>→</span></div>
+    </a>
 
-    <div data-short="Approval Extractor" class="card">
-      <span class="status soon">Work project</span>
+    <a data-short="Approval Extractor" class="card" href="projects/approval-extractor.html">
+      <span class="status live">Live demo</span>
       <h3>Approval Extractor (Chrome extension)</h3>
       <p>A one-click Chrome extension that reads an open approval page and copies a draft accounting treatment for each funding line, ready to paste.</p>
       <ul>
@@ -279,10 +282,11 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
         <li>No AI and no server, on purpose: it reads the page and writes to your clipboard</li>
       </ul>
       <div class="tags"><span>Chrome extension (MV3)</span><span>JavaScript</span><span>Rules engine</span></div>
-    </div>
+      <div class="go">Open project <span>→</span></div>
+    </a>
 
-    <div data-short="Partner Agreements" class="card">
-      <span class="status soon">Work project</span>
+    <a data-short="Partner Agreements" class="card" href="projects/partner-agreement-review.html">
+      <span class="status live">Live demo</span>
       <h3>Partner Agreement Review Agent</h3>
       <p>Matches each partner agreement to its approval record, collects the supporting documents and drafts the accounting treatment for a reviewer.</p>
       <ul>
@@ -291,16 +295,17 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
         <li>A reviewer confirms every draft</li>
       </ul>
       <div class="tags"><span>Claude Code</span><span>Browser automation</span><span>Human in the loop</span></div>
-    </div>
+      <div class="go">Open project <span>→</span></div>
+    </a>
   </div>
-  <p style="color:var(--muted);font-size:13.5px;margin-top:14px">Work projects are described in general terms only. The open-source project uses a fictional company and synthetic data.</p>
+  <p style="color:var(--muted);font-size:13.5px;margin-top:14px">Work projects are described in general terms. Every demo runs on a fictional company with made-up data.</p>
   </section>
 
   <section id="approach"><h2>How I build</h2>
   <div class="how">
     <div><b>LLM reads, code decides</b><span>Models extract the facts from documents. Deterministic rules make the accounting call, so every result can be explained.</span></div>
     <div><b>Human in the loop</b><span>Agents draft and people sign off. Uncertain cases are flagged, never guessed.</span></div>
-    <div><b>Private by default</b><span>Source documents are read in memory and never saved. Output goes to a new file.</span></div>
+    <div><b>Private by default</b><span>Documents are read in memory wherever possible, and nothing is sent anywhere it does not need to go. Output always goes to a new file.</span></div>
     <div><b>Verify everything</b><span>Schemas, self-checks and tests run before anything is handed over.</span></div>
   </div>
   </section>
@@ -428,18 +433,18 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     if(n.kind==="proj") show(n); else if(n.kind==="tag") showTag(n); else { peek.classList.remove("show"); return; }
     clearTimeout(hideT); peek.classList.add("show"); }
   var hideT; peek.addEventListener("mouseenter",function(){ clearTimeout(hideT); }); peek.addEventListener("mouseleave",function(){ hideT=setTimeout(function(){ peek.classList.remove("show"); },300); });
-  function show(n){ var c=n.card, st=c.querySelector(".status"); peek.innerHTML=(st?st.outerHTML:"")+"<h3>"+c.querySelector("h3").innerHTML+"</h3>"+c.querySelector("p").outerHTML+(c.querySelector("ul")?c.querySelector("ul").outerHTML:"")+(c.querySelector(".tags")?c.querySelector(".tags").outerHTML:"")+(c.getAttribute("href")?'<a class="go" href="'+c.getAttribute("href")+'" target="_blank" rel="noopener">'+c.querySelector(".go").textContent+'</a>':""); }
-  function showTag(n){ var ps=nodes.filter(function(m){ return m.kind==="proj"&&nb[n.id][m.id]; }); peek.innerHTML="<h3>"+n.label+"</h3><p>Connected projects</p><ul>"+ps.map(function(p){ return p.card.getAttribute("href")?'<li><a href="'+p.card.getAttribute("href")+'" target="_blank" rel="noopener">'+p.label+"</a></li>":"<li>"+p.label+"</li>"; }).join("")+"</ul>"; }
+  function show(n){ var c=n.card, st=c.querySelector(".status"); peek.innerHTML=(st?st.outerHTML:"")+"<h3>"+c.querySelector("h3").innerHTML+"</h3>"+c.querySelector("p").outerHTML+(c.querySelector("ul")?c.querySelector("ul").outerHTML:"")+(c.querySelector(".tags")?c.querySelector(".tags").outerHTML:"")+(c.getAttribute("href")?'<a class="go" href="'+c.getAttribute("href")+'">'+c.querySelector(".go").textContent+'</a>':""); }
+  function showTag(n){ var ps=nodes.filter(function(m){ return m.kind==="proj"&&nb[n.id][m.id]; }); peek.innerHTML="<h3>"+n.label+"</h3><p>Connected projects</p><ul>"+ps.map(function(p){ return p.card.getAttribute("href")?'<li><a href="'+p.card.getAttribute("href")+'">'+p.label+"</a></li>":"<li>"+p.label+"</li>"; }).join("")+"</ul>"; }
   nodes.forEach(function(n){
     n.g.addEventListener("mouseenter",function(){ if(!drag) focus(n); });
     n.g.addEventListener("mouseleave",function(){ if(!drag){ hideT=setTimeout(function(){ peek.classList.remove("show"); },500); focus(null); nodes.forEach(function(m){ m.c.setAttribute("r",m.r); }); } });
     n.g.addEventListener("focus",function(){ focus(n); });
-    n.g.addEventListener("keydown",function(e){ if(e.key==="Enter"&&n.card&&n.card.getAttribute("href")) window.open(n.card.getAttribute("href"),"_blank","noopener"); });
+    n.g.addEventListener("keydown",function(e){ if(e.key==="Enter"&&n.card&&n.card.getAttribute("href")) location.href=n.card.getAttribute("href"); });
     n.g.addEventListener("pointerdown",function(e){ drag=n; n.moved=0; svg.classList.add("dragging"); svg.setPointerCapture(e.pointerId); e.preventDefault(); });
   });
   function pt(e){ var r=svg.getBoundingClientRect(); return {x:e.clientX-r.left,y:e.clientY-r.top}; }
   svg.addEventListener("pointermove",function(e){ if(!drag) return; var p=pt(e); drag.moved+=Math.abs(p.x-drag.x)+Math.abs(p.y-drag.y); drag.x=p.x; drag.y=p.y; });
-  svg.addEventListener("pointerup",function(){ if(!drag) return; var n=drag; drag=null; svg.classList.remove("dragging"); if(n.card&&n.card.getAttribute("href")&&n.moved<6) window.open(n.card.getAttribute("href"),"_blank","noopener"); });
+  svg.addEventListener("pointerup",function(){ if(!drag) return; var n=drag; drag=null; svg.classList.remove("dragging"); if(n.card&&n.card.getAttribute("href")&&n.moved<6) location.href=n.card.getAttribute("href"); });
 })();
 </script>
 </body>

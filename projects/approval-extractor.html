@@ -1,0 +1,1093 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Approval Extractor · Emma Chang</title>
+<meta name="description" content="A Manifest V3 Chrome extension, with no AI on purpose, that reads an open approval page and copies a draft accounting treatment for each funding line.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%E2%9C%A6%3C/text%3E%3C/svg%3E">
+<script>
+(function () { try { var m = localStorage.getItem("portfolio-theme"); if (m === "light" || m === "dark") document.documentElement.setAttribute("data-theme", m); } catch (e) {} })();
+</script>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f4f4f1; --surface: #fcfcfb; --surface-2: #f0f0ec;
+  --ink: #0b0b0b; --ink-2: #52514e; --muted: #7a7873;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,.10);
+  --a: #2a78d6; --a-soft: #e4effc; --b: #eb6834; --b-soft: #fdeae1; --g: #0ca30c; --g-soft: #e3f4e3; --g-text: #0b7a0b;
+  --n-soft: #ebeae5; --warn: #b26b00; --warn-soft: #fdf1dc;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px rgba(0,0,0,.06);
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --surface-2: #242422;
+    --ink: #f0efec; --ink-2: #c3c2b7; --muted: #94928c;
+    --grid: #2c2c2a; --axis: #4a4a46; --border: rgba(255,255,255,.10);
+    --a: #3987e5; --a-soft: #15253a; --b: #d95926; --b-soft: #36200f; --g-soft: #12291a; --g-text: #3fc23f;
+    --n-soft: #2a2a27; --warn: #f0b54a; --warn-soft: #33270f;
+    --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --surface-2: #242422;
+  --ink: #f0efec; --ink-2: #c3c2b7; --muted: #94928c;
+  --grid: #2c2c2a; --axis: #4a4a46; --border: rgba(255,255,255,.10);
+  --a: #3987e5; --a-soft: #15253a; --b: #d95926; --b-soft: #36200f; --g-soft: #12291a; --g-text: #3fc23f;
+  --n-soft: #2a2a27; --warn: #f0b54a; --warn-soft: #33270f;
+  --shadow: 0 1px 2px rgba(0,0,0,.4), 0 6px 20px rgba(0,0,0,.35);
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; animation: none !important; } }
+body { margin: 0; background: var(--page); color: var(--ink); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+a { color: var(--a); }
+:focus-visible { outline: 2px solid var(--a); outline-offset: 2px; }
+code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .88em; }
+code { background: var(--surface-2); padding: .08em .35em; border-radius: 5px; }
+.wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+h1, h2, h3 { line-height: 1.2; margin: 0; }
+p { margin: .5em 0; }
+.muted { color: var(--muted); } .ink2 { color: var(--ink-2); }
+
+/* top bar */
+.topbar { position: sticky; top: 0; z-index: 30; background: color-mix(in srgb, var(--page) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+.topbar .wrap { display: flex; align-items: center; gap: 14px; height: 54px; }
+.back { font-size: 13.5px; text-decoration: none; color: var(--ink-2); white-space: nowrap; padding: 5px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.back:hover { color: var(--ink); }
+.topbar b { font-size: 14px; white-space: nowrap; }
+.topbar nav { display: flex; gap: 2px; overflow-x: auto; flex: 1; scrollbar-width: none; }
+.topbar nav a { color: var(--ink-2); text-decoration: none; font-size: 13.5px; padding: 6px 10px; border-radius: 8px; white-space: nowrap; }
+.topbar nav a:hover, .topbar nav a.on { background: var(--surface-2); color: var(--ink); }
+.theme-btn { font: inherit; font-size: 13px; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 5px 10px; cursor: pointer; white-space: nowrap; margin-left: auto; }
+@media (max-width: 760px) { .topbar b { display: none; } .topbar nav { display: none; } }
+
+section { padding: 56px 0 8px; scroll-margin-top: 60px; }
+.eyebrow { font-size: 12.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); font-weight: 600; margin-bottom: 8px; }
+h2 { font-size: 30px; letter-spacing: -.01em; margin-bottom: 10px; }
+.lead { font-size: 18px; color: var(--ink-2); max-width: 760px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow); padding: 22px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+@media (max-width: 860px) { .grid2, .grid4, .grid3 { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .grid2, .grid4, .grid3 { grid-template-columns: 1fr; } h2 { font-size: 25px; } .lead { font-size: 16.5px; } }
+
+/* hero */
+.hero { padding: 64px 0 20px; }
+.hero h1 { font-size: 44px; letter-spacing: -.02em; max-width: 860px; }
+.hero h1 em { font-style: normal; color: var(--a); }
+@media (max-width: 560px) { .hero { padding-top: 40px; } .hero h1 { font-size: 32px; } }
+.hero .lead { margin-top: 14px; }
+.flowline { margin-top: 22px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 13px 16px; font-size: 14.5px; color: var(--ink-2); max-width: 820px; box-shadow: var(--shadow); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.flowline span { white-space: nowrap; }
+.flowline i { font-style: normal; color: var(--a); font-weight: 700; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: var(--shadow); }
+.tile .v { font-size: 32px; font-weight: 700; letter-spacing: -.02em; }
+.tile .l { font-size: 14px; color: var(--ink); font-weight: 600; }
+.tile .s { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+.tiles { margin-top: 28px; }
+@media (max-width: 560px) { .grid4.tiles { grid-template-columns: 1fr 1fr; gap: 10px; } .tile { padding: 14px; } .tile .v { font-size: 24px; } }
+
+/* calculator */
+.ctrl { margin: 14px 0; }
+.ctrl label { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; color: var(--ink-2); margin-bottom: 4px; }
+.ctrl label b { color: var(--ink); font-variant-numeric: tabular-nums; white-space: nowrap; }
+input[type=range] { width: 100%; accent-color: var(--a); }
+.assume { font-size: 12.5px; color: var(--ink-2); background: var(--surface-2); border-radius: 8px; padding: 8px 10px; margin-top: 10px; }
+.tag-ex { display: inline-block; font-size: 11.5px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--b); background: var(--b-soft); padding: 2px 8px; border-radius: 999px; margin-bottom: 4px; }
+.bigout { display: flex; gap: 22px; flex-wrap: wrap; margin: 6px 0 14px; }
+.bigout div { min-width: 120px; }
+.bigout .v { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bigout .l { font-size: 12.5px; color: var(--muted); }
+.readgrid { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.readgrid span { font-size: 12.5px; padding: 4px 10px; border-radius: 999px; background: var(--surface-2); color: var(--ink-2); }
+
+.btnrow { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; align-items: center; }
+.btn { font: inherit; font-size: 14px; padding: 7px 14px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); cursor: pointer; }
+.btn:hover { border-color: var(--axis); }
+.btn.primary { background: var(--a); border-color: var(--a); color: #fff; }
+.btn:disabled { opacity: .4; cursor: default; }
+.seg { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: inherit; font-size: 13.5px; padding: 7px 13px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); cursor: pointer; text-align: left; }
+.seg button[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.seg button small { display: block; font-size: 11.5px; opacity: .75; }
+
+.chip { display: inline-block; font-size: 12.5px; font-weight: 700; padding: 3px 10px; border-radius: 999px; background: var(--n-soft); color: var(--ink-2); white-space: nowrap; }
+.chip.opex { background: var(--a-soft); color: var(--a); }
+.chip.contra { background: var(--b-soft); color: var(--b); }
+.chip.review { background: var(--warn-soft); color: var(--warn); }
+.chip.ok { background: var(--g-soft); color: var(--g-text); }
+
+/* simulated browser */
+.scen { margin-top: 18px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.scen > span { font-size: 13.5px; color: var(--muted); font-weight: 600; }
+.browser { margin-top: 12px; border-radius: 14px; overflow: hidden; border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--surface-2); }
+.b-tabs { display: flex; gap: 2px; padding: 8px 10px 0; }
+.b-tab { font-size: 12.5px; padding: 8px 16px; border-radius: 10px 10px 0 0; color: var(--ink-2); max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-tab.on { background: var(--surface); color: var(--ink); font-weight: 600; }
+.b-bar { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--surface); border-bottom: 1px solid var(--border); }
+.b-dots { white-space: nowrap; }
+.b-dots i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--axis); margin-right: 5px; }
+.b-url { flex: 1; min-width: 0; font: 12.5px ui-monospace, Menlo, monospace; background: var(--surface-2); padding: 7px 12px; border-radius: 999px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.b-ext { font-size: 17px; width: 38px; height: 32px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); cursor: pointer; position: relative; flex: none; color: var(--ink); }
+.b-ext.pulse::after { content: ""; position: absolute; inset: -4px; border-radius: 10px; border: 2px solid var(--b); animation: ring 1.4s ease-out infinite; }
+@keyframes ring { from { opacity: 1; transform: scale(.9); } to { opacity: 0; transform: scale(1.35); } }
+.b-ext[aria-expanded=true] { background: var(--a-soft); border-color: var(--a); }
+.b-body { position: relative; background: #eef2f3; }
+#tFrame { display: block; width: 100%; height: 660px; border: 0; background: #eef2f3; }
+.hint { position: absolute; right: 16px; top: 10px; background: var(--ink); color: var(--page); font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 8px; animation: bob 1.4s ease-in-out infinite; pointer-events: none; }
+@keyframes bob { 50% { transform: translateY(-4px); } }
+
+/* extension popup */
+.popup { position: absolute; right: 12px; top: 6px; width: 400px; max-width: calc(100% - 24px); max-height: 640px; overflow-y: auto; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.28); font-size: 13px; z-index: 5; animation: drop .25s cubic-bezier(.2,.8,.2,1) both; }
+.popup[hidden] { display: none; }
+@keyframes drop { from { transform: translateY(-8px); opacity: 0; } to { transform: none; opacity: 1; } }
+.pp-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--border); }
+.pp-logo { width: 30px; height: 30px; border-radius: 8px; background: linear-gradient(135deg, var(--a), var(--b)); color: #fff; display: grid; place-items: center; font-weight: 800; font-size: 14px; flex: none; }
+.pp-head b { display: block; font-size: 14.5px; }
+.pp-head small { color: var(--muted); font-size: 11.5px; }
+.pp-status { padding: 8px 14px; font-size: 12.5px; background: var(--surface-2); color: var(--ink-2); }
+.pp-status.ok { background: var(--g-soft); color: var(--g-text); }
+.pp-status.warn { background: var(--warn-soft); color: var(--warn); }
+.pp-sec { padding: 10px 14px; border-bottom: 1px solid var(--border); }
+.pp-t { font-weight: 700; font-size: 11px; letter-spacing: .05em; color: var(--muted); text-transform: uppercase; margin-bottom: 6px; }
+.pp-f { display: flex; justify-content: space-between; gap: 12px; padding: 3px 0; font-size: 12.5px; }
+.pp-f span { color: var(--ink-2); }
+.pp-f b { text-align: right; }
+.pp-f b.missing { color: var(--muted); font-style: italic; font-weight: 400; }
+.pp-line { border: 1px solid var(--border); border-radius: 9px; padding: 8px 10px; margin-top: 8px; animation: fadein .25s ease-out both; }
+.pp-line .top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+.pp-line .nm { font-weight: 700; font-size: 13px; }
+.pp-line .sub { font-size: 12px; color: var(--ink-2); margin-top: 2px; }
+.pp-line .flag { font-size: 11.5px; color: var(--warn); margin-top: 4px; }
+.pp-line .acc { font-size: 12px; margin-top: 4px; }
+.pp-act { display: flex; gap: 8px; padding: 10px 14px; position: sticky; bottom: 0; background: var(--surface); }
+.pp-act button { flex: 1; font: inherit; font-size: 13px; font-weight: 700; padding: 9px; border-radius: 7px; border: 1px solid var(--a); cursor: pointer; background: var(--a); color: #fff; }
+.pp-act button + button { background: var(--surface); color: var(--a); }
+.pp-act button:disabled { opacity: .45; cursor: default; }
+@keyframes fadein { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
+@media (max-width: 760px) {
+  #tFrame { height: 520px; }
+  .popup { position: static; width: auto; max-width: none; max-height: none; margin: 0; border-radius: 0; border-width: 1px 0 0; box-shadow: none; }
+  .hint { top: auto; bottom: 12px; right: 12px; }
+}
+
+/* x-ray and clipboard */
+.xray { background: #0f1115; color: #d7dae0; border-radius: 14px; overflow: hidden; box-shadow: var(--shadow); border: 1px solid rgba(255,255,255,.08); min-width: 0; }
+.xh { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 14px; background: #1a1d23; font-size: 13.5px; font-weight: 700; flex-wrap: wrap; }
+.xh small { color: #9aa0ab; font-weight: 400; font-size: 12px; }
+.xb { padding: 12px 14px; font: 12.5px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; height: 400px; overflow-y: auto; }
+.xl { white-space: pre-wrap; word-break: break-word; margin-bottom: 6px; animation: fadein .2s ease-out; }
+.xl .who { color: #c79bff; } .xl .fn { color: #6aa8ff; } .xl .val { color: #4ec96b; font-weight: 700; } .xl .why { color: #9aa0ab; } .xl .warn { color: #f0b54a; } .xl .miss { color: #ff8a80; }
+.xl.dim { color: #9aa0ab; }
+.clip { font: 12.5px/1.6 ui-monospace, Menlo, monospace; white-space: pre-wrap; word-break: break-word; background: var(--surface-2); border-radius: 10px; padding: 12px 14px; min-height: 170px; margin: 0; color: var(--ink); }
+.clip.new { animation: flash .8s ease; }
+@keyframes flash { from { box-shadow: 0 0 0 3px var(--a); } to { box-shadow: 0 0 0 0 transparent; } }
+
+/* architecture */
+.archwrap { overflow-x: auto; margin-top: 8px; }
+.arch { width: 100%; min-width: 700px; height: auto; display: block; }
+.arch text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.node:focus { outline: none; }
+.node:focus-visible rect:first-child { stroke: var(--a); stroke-width: 3; }
+.legend { display: flex; gap: 16px; flex-wrap: wrap; font-size: 13px; color: var(--ink-2); margin-top: 8px; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.tabbtn { font: inherit; font-size: 13.5px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); cursor: pointer; }
+.tabbtn[aria-pressed=true] { background: var(--ink); color: var(--page); border-color: var(--ink); }
+.caption { font-size: 13.5px; color: var(--ink-2); background: var(--surface-2); border-radius: 8px; padding: 9px 12px; margin: 12px 0 4px; min-height: 40px; }
+ul.plain { padding-left: 20px; margin: 8px 0; color: var(--ink-2); }
+ul.plain li { margin: 5px 0; }
+
+/* rules playground */
+.formgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; }
+@media (max-width: 460px) { .formgrid { grid-template-columns: 1fr; } }
+.formgrid label, .wide { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
+.formgrid select, .formgrid input, .wide textarea { font: inherit; font-size: 14px; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--ink); min-width: 0; }
+.wide { margin-top: 12px; }
+.wide textarea { resize: vertical; min-height: 64px; }
+.samples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.samples button { font: inherit; font-size: 12.5px; padding: 4px 10px; border-radius: 999px; border: 1px dashed var(--axis); background: transparent; color: var(--ink-2); cursor: pointer; }
+.samples button:hover { border-style: solid; color: var(--ink); }
+.rules { list-style: none; padding: 0; margin: 10px 0 0; display: grid; gap: 6px; }
+.rules li { display: grid; grid-template-columns: 24px 1fr auto; gap: 8px; align-items: center; padding: 7px 10px; border-radius: 9px; border: 1px solid var(--border); font-size: 13.5px; color: var(--ink-2); transition: all .2s; }
+.rules li .rn { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); font-size: 11.5px; font-weight: 700; }
+.rules li.passed { opacity: .5; }
+.rules li.fired { border-color: var(--a); background: var(--a-soft); color: var(--ink); }
+.rules li.fired .rn { background: var(--a); color: #fff; }
+.rules li.unreached { opacity: .3; }
+.checks { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 5px; font-size: 13.5px; color: var(--ink-2); }
+.checks li::before { content: "○"; display: inline-block; width: 22px; color: var(--muted); }
+.checks li.y::before { content: "✓"; color: var(--g-text); font-weight: 800; }
+.checks li.n::before { content: "✗"; color: var(--b); font-weight: 800; }
+.illus { display: inline-block; font-size: 12px; font-weight: 700; color: var(--warn); background: var(--warn-soft); padding: 3px 10px; border-radius: 999px; }
+pre.code { font: 12.5px/1.55 ui-monospace, SFMono-Regular, Menlo, monospace; background: #0f1115; color: #d7dae0; border-radius: 12px; padding: 14px 16px; overflow-x: auto; margin: 10px 0 0; max-height: 420px; }
+details summary { cursor: pointer; font-weight: 600; font-size: 14.5px; }
+
+footer { padding: 34px 0 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); margin-top: 56px; }
+footer p { margin: 6px 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); border: 0; }
+</style>
+</head>
+<body>
+
+<div class="topbar"><div class="wrap">
+  <a class="back" href="../index.html#projects">← All projects</a>
+  <b>Approval Extractor</b>
+  <nav aria-label="Sections">
+    <a href="#saves">What it saves</a><a href="#demo">Demo</a><a href="#arch">Architecture</a><a href="#rules">Rules</a><a href="#status">Where it stands</a>
+  </nav>
+  <button class="theme-btn" id="themeBtn" type="button" aria-label="Switch colour theme">◐ Auto</button>
+</div></div>
+
+<header class="hero"><div class="wrap">
+  <div class="eyebrow">Chrome extension · Manifest V3 · no AI, on purpose</div>
+  <h1>Open an approval, click once, and paste <em>a draft treatment</em> for every funding line.</h1>
+  <p class="lead">I designed and built a small Chrome extension for a repetitive finance review. It reads the approval page you already have open, works out a draft accounting treatment for each funding line with plain if/then rules, and copies a tidy note to your clipboard. When a field can't be read with confidence, it says so and asks for a review.</p>
+  <div class="flowline" aria-label="How it is used">
+    <span>Open the approval</span><i>→</i><span>Click the extension</span><i>→</i><span><b>Read this page</b></span><i>→</i><span><b>Copy draft</b></span><i>→</i><span>Paste and check</span>
+  </div>
+  <div class="grid4 tiles">
+    <div class="tile"><div class="v">1 click</div><div class="l">to read an approval</div><div class="s">no typing and no re-keying</div></div>
+    <div class="tile"><div class="v">No AI</div><div class="l">fixed-priority rules</div><div class="s">every answer traces to one rule</div></div>
+    <div class="tile"><div class="v">0</div><div class="l">network calls</div><div class="s">no server, and nothing is stored</div></div>
+    <div class="tile"><div class="v">Review</div><div class="l">when it isn't sure</div><div class="s">low-confidence fields are flagged, never guessed</div></div>
+  </div>
+</div></header>
+
+<section id="saves"><div class="wrap">
+  <div class="eyebrow">1 · What it saves</div>
+  <h2>What it saves</h2>
+  <p class="lead">Without it, each review means scrolling a long approval, copying each funding line by hand and writing the same kind of note again. Move the sliders to fit your own process.</p>
+  <div class="grid2" style="margin-top:18px">
+    <div class="card">
+      <span class="tag-ex">Example inputs, adjust them</span>
+      <div class="ctrl"><label for="sMan">Minutes per review, by hand <b><span id="vMan"></span> min</b></label><input id="sMan" type="range" min="2" max="60" step="1" value="15"></div>
+      <div class="ctrl"><label for="sExt">Minutes per review, with the extension <b><span id="vExt"></span> min</b></label><input id="sExt" type="range" min="0.5" max="30" step="0.5" value="4"></div>
+      <div class="ctrl"><label for="sN">Reviews per month <b><span id="vN"></span></b></label><input id="sN" type="range" min="1" max="200" step="1" value="25"></div>
+      <div class="assume">These are made-up starting values, not measurements. "With the extension" should still include the time a person spends checking the draft.</div>
+    </div>
+    <div class="card">
+      <div class="bigout" aria-live="polite">
+        <div><div class="v" id="oMonth">–</div><div class="l">hours back per month</div></div>
+        <div><div class="v" id="oYear">–</div><div class="l">hours back per year</div></div>
+        <div><div class="v" id="oPct">–</div><div class="l">less time per review</div></div>
+      </div>
+      <h3 style="font-size:15px;margin-top:6px">What it reads for you</h3>
+      <div class="readgrid">
+        <span>Request ID</span><span>Partner</span><span>Requester role</span><span>Funding lines</span><span>Cash or credit</span><span>Amount</span><span>Purpose wording</span><span>Activity date</span><span>Payment date</span>
+      </div>
+      <p class="muted" style="font-size:13px;margin-top:12px">Beyond time, the bigger win is consistency: every note has the same shape, and every uncertain line is flagged in the same way.</p>
+    </div>
+  </div>
+</div></section>
+
+<section id="demo"><div class="wrap">
+  <div class="eyebrow">2 · Live demo</div>
+  <h2>A made-up approvals tool, and the extension reading it</h2>
+  <p class="lead">Below is <b>Tidewater Approvals</b>, an invented internal tool at an invented company, Tidewater Cloud Services. Pick a scenario, click the <b>🧩 extension icon</b>, then <b>Read this page</b>. The x-ray shows which extraction strategy found each field, and the popup shows the draft treatment.</p>
+
+  <div class="scen">
+    <span id="scenLbl">Scenario:</span>
+    <div class="seg" id="scenBtns" role="group" aria-labelledby="scenLbl">
+      <button type="button" data-s="0" aria-pressed="true">Coral Bay Systems<small>standard layout</small></button>
+      <button type="button" data-s="1" aria-pressed="false">Northwind Integrators<small>different layout, fallbacks</small></button>
+      <button type="button" data-s="2" aria-pressed="false">Saltmarsh Data Co.<small>low-confidence fields</small></button>
+    </div>
+  </div>
+
+  <div class="browser">
+    <div class="b-tabs"><span class="b-tab on" id="bTab">Tidewater Approvals</span></div>
+    <div class="b-bar">
+      <span class="b-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+      <span class="b-url" id="bUrl">tidewater-approvals.example/requests/</span>
+      <button class="b-ext pulse" id="extBtn" type="button" aria-expanded="false" aria-controls="popup" aria-label="Open the Approval Extractor extension" title="Approval Extractor">🧩</button>
+    </div>
+    <div class="b-body">
+      <iframe id="tFrame" title="Simulated Tidewater Approvals page with fictional data"></iframe>
+      <div class="popup" id="popup" hidden role="dialog" aria-label="Approval Extractor popup">
+        <div class="pp-head"><span class="pp-logo" aria-hidden="true">AE</span><div><b>Approval Extractor</b><small>Reads this page · rules only · nothing stored</small></div></div>
+        <div class="pp-status" id="ppStatus" aria-live="polite">Ready. Nothing has been read yet.</div>
+        <div id="ppResults" hidden>
+          <div class="pp-sec"><div class="pp-t">Request</div>
+            <div class="pp-f"><span>Request ID</span><b id="fId">-</b></div>
+            <div class="pp-f"><span>Partner</span><b id="fPartner">-</b></div>
+            <div class="pp-f"><span>Requested by</span><b id="fReq">-</b></div></div>
+          <div class="pp-sec"><div class="pp-t">Funding lines · draft treatment</div><div id="fLines"></div></div>
+          <div class="pp-sec"><div class="pp-t">Needs a person</div><div id="fFlags" class="pp-f"><span>-</span></div></div>
+        </div>
+        <div class="pp-act"><button type="button" id="ppRead">Read this page</button><button type="button" id="ppCopy" disabled>Copy draft</button></div>
+      </div>
+      <div class="hint" id="hint" aria-hidden="true">Click the 🧩 extension</div>
+    </div>
+  </div>
+
+  <div class="grid2" style="margin-top:16px;align-items:start">
+    <div class="xray">
+      <div class="xh"><span>Message and extraction x-ray</span><small>popup ⇄ content script</small></div>
+      <div class="xb" id="xlog" aria-live="polite"><div class="xl dim">Waiting for "Read this page"…</div></div>
+    </div>
+    <div class="card">
+      <h3 style="font-size:16px">What "Copy draft" puts on the clipboard</h3>
+      <p class="muted" style="font-size:13px;margin:4px 0 10px">A plain-text note, ready to paste into a review.</p>
+      <pre class="clip" id="clip">Read the page, then press Copy draft to see the note here.</pre>
+      <p class="muted" style="font-size:13px;margin-top:10px">Try the <b>Saltmarsh Data Co.</b> scenario. Two cells on that page are blank and one line uses mixed wording, so the extension marks those lines for review instead of filling the gaps.</p>
+    </div>
+  </div>
+  <p class="muted" style="font-size:13px;margin-top:10px">Tidewater Approvals, Tidewater Cloud Services and every partner, amount, ID and role here are fictional. The page is a generic design, not a copy of any real product.</p>
+</div></section>
+
+<section id="arch"><div class="wrap">
+  <div class="eyebrow">3 · Under the hood</div>
+  <h2>Extension architecture</h2>
+  <p class="lead">Two small scripts that never share code. The content script reads the page, the popup script decides, and they talk only by message passing. Click a box, or press <b>Follow one click</b>.</p>
+  <div class="card" style="margin-top:18px">
+    <div class="btnrow" style="margin-top:0">
+      <button class="btn primary" id="walkPlay" type="button">▶ Follow one click</button>
+      <button class="btn" id="walkPrev" type="button" disabled>← Prev</button>
+      <button class="btn" id="walkNext" type="button" disabled>Next →</button>
+      <span style="flex:1"></span>
+      <span class="muted" style="font-size:13px" id="lblLbl">Labels:</span>
+      <span class="seg" role="group" aria-labelledby="lblLbl"><button class="tabbtn" id="lblPlain" type="button" aria-pressed="true">Plain English</button><button class="tabbtn" id="lblTech" type="button" aria-pressed="false">Technical</button></span>
+    </div>
+    <div class="caption" id="archCap" aria-live="polite">Click a box to see what it does, or follow one click through the extension.</div>
+    <div class="archwrap"><svg id="archSvg" class="arch" viewBox="0 0 960 430" role="group" aria-label="Architecture diagram. You click the popup. The manifest grants permissions. The popup sends a message to the content script, which reads the approval page and sends back fields. The popup's rules engine decides each line, and Copy writes a note to the clipboard for you to paste and check."></svg></div>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--a)"></span>Popup and messaging</span>
+      <span><span class="sw" style="background:var(--b)"></span>Reading the page</span>
+      <span><span class="sw" style="background:var(--g)"></span>Rules and output</span>
+      <span><span class="sw" style="background:var(--muted)"></span>You and configuration</span>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="card" id="archDetail" aria-live="polite"><h3 style="font-size:17px">Pick a component</h3><p class="ink2">Each box explains what it does in plain English, then how it works.</p></div>
+    <div class="card">
+      <h3 style="font-size:17px">Design choices</h3>
+      <ul class="plain">
+        <li><b>Reading and deciding are separate.</b> A layout change only touches the page reader. A rule change only touches the popup.</li>
+        <li><b>Ordered fallbacks.</b> Each field has a list of strategies, tried in order: a labelled element, then a table by its headers, then section text, then the URL or title.</li>
+        <li><b>Confidence travels with the data.</b> Every value comes back with how it was found, so the rules can refuse to decide on weak input.</li>
+        <li><b>Least privilege.</b> It runs only on the approvals site, only when you click, with no storage permission.</li>
+        <li><b>No AI, on purpose.</b> The decisions are simple and need to be repeatable and explainable, so a short rule list beats a model here.</li>
+      </ul>
+    </div>
+  </div>
+</div></section>
+
+<section id="rules"><div class="wrap">
+  <div class="eyebrow">4 · Try the rules</div>
+  <h2>OpEx, contra revenue or review?</h2>
+  <p class="lead">The popup checks each funding line against a short, fixed-priority rule list. The first rule that matches wins. A separate check flags lines that need an accrual. <span class="illus">Simplified illustrative rules</span></p>
+  <div class="grid2" style="margin-top:18px;align-items:start">
+    <div class="card">
+      <div class="formgrid">
+        <label>Cash or credit<select id="rForm"><option value="cash" selected>Cash</option><option value="credit">Credit</option><option value="">Not read from the page</option></select></label>
+        <label>How confidently the form was read<select id="rConf"><option value="high" selected>High: labelled cell</option><option value="medium">Medium: fallback strategy</option><option value="low">Low: guessed from text</option></select></label>
+        <label>Activity month<input id="rAct" type="month" value="2026-06"></label>
+        <label>Payment month<input id="rPay" type="month" value="2026-06"></label>
+      </div>
+      <label class="wide">Purpose wording on the line<textarea id="rText">Co-marketing launch event and event promotion</textarea></label>
+      <div class="samples" aria-label="Sample wording">
+        <button type="button" data-t="Co-marketing launch event and event promotion" data-f="cash">Marketing event, cash</button>
+        <button type="button" data-t="Price concession on the customer's first-year subscription" data-f="credit">Price concession, credit</button>
+        <button type="button" data-t="Volume rebate for the end customer" data-f="cash">Rebate, paid as cash</button>
+        <button type="button" data-t="Campaign spend, part passed on as a discount on the customer's renewal" data-f="cash">Mixed wording</button>
+        <button type="button" data-t="Support for the customer's pilot" data-f="cash">Unclear purpose</button>
+      </div>
+    </div>
+    <div class="card">
+      <p style="margin-top:0">Draft treatment: <span class="chip" id="rOut" style="font-size:14px;padding:4px 12px">–</span></p>
+      <ol class="rules" id="rList"></ol>
+      <h3 style="font-size:15px;margin-top:18px">Accrual check <span class="chip" id="aOut">–</span></h3>
+      <ul class="checks" id="aChecks"></ul>
+      <p class="ink2" style="font-size:13.5px" id="rWhy"></p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <details>
+      <summary>See the code for these simplified illustrative rules</summary>
+      <p class="muted" style="font-size:13px;margin:8px 0 0">This is the exact code running on this page. It was written for this portfolio to show the shape of the decision engine. It is not the rule set used at work, and it is not accounting guidance.</p>
+      <pre class="code" id="ruleCode"></pre>
+    </details>
+  </div>
+</div></section>
+
+<section id="status"><div class="wrap">
+  <div class="eyebrow">5 · Status</div>
+  <h2>Where it stands</h2>
+  <div class="grid3" style="margin-top:18px">
+    <div class="card">
+      <h3 style="font-size:16px">Working</h3>
+      <ul class="plain">
+        <li>One-click read of an open approval, with the copy step kept separate so you see the draft first</li>
+        <li>Ordered fallback strategies for each field, so a different page layout doesn't break it</li>
+        <li>Fixed-priority treatment rules and an accrual flag on each funding line</li>
+        <li>Review flags for missing, mixed or low-confidence fields</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="font-size:16px">Limits, by design</h3>
+      <ul class="plain">
+        <li>It only reads what is on the screen. It doesn't click, edit or fetch anything else.</li>
+        <li>It drafts and a person decides. Nothing is posted or filed automatically.</li>
+        <li>A brand-new page layout needs a new strategy added to the reader.</li>
+      </ul>
+    </div>
+    <div class="card">
+      <h3 style="font-size:16px">How it was built</h3>
+      <p class="ink2" style="font-size:14.5px">I designed the extension and its rules, and coded parts of it myself, with AI coding tools helping. The extension itself uses no AI at runtime.</p>
+      <p class="ink2" style="font-size:14.5px">Next, I'd like a saved set of test pages so every layout and rule change can be checked automatically.</p>
+    </div>
+  </div>
+</div></section>
+
+<footer><div class="wrap">
+  <p>Demo data is fictional. Work projects are described in general terms. © 2026 Emma Chang</p>
+</div></footer>
+
+<script>
+/* Simplified illustrative rules for this portfolio page. Not a production rule set. */
+var RULES = [
+  { n: 1, test: "A required field is missing or was read with low confidence", out: "Review" },
+  { n: 2, test: "The wording points both ways: marketing and a price cut for the customer", out: "Review" },
+  { n: 3, test: "A credit, or a discount, rebate or price concession to the customer", out: "Contra revenue" },
+  { n: 4, test: "Cash paid for a marketing activity", out: "OpEx" },
+  { n: 5, test: "Anything else", out: "Review" }
+];
+
+function decideTreatment(line) {
+  var text = ((line.name || "") + " " + (line.note || "")).toLowerCase();
+  var marketing = /marketing|campaign|event|advertis|sponsor|webinar|promotion/.test(text);
+  var priceCut = /discount|rebate|concession|price cut/.test(text);
+  var weak = line.conf && (line.conf.form === "low" || line.conf.amount === "low");
+
+  if (!line.form || !line.amount || weak) {
+    return { treatment: "Review", rule: 1, why: "the form or amount could not be read with confidence" };
+  }
+  if (marketing && priceCut) {
+    return { treatment: "Review", rule: 2, why: "the wording mentions both marketing and a customer price cut" };
+  }
+  if (line.form === "credit" || priceCut) {
+    return { treatment: "Contra revenue", rule: 3, why: "value goes back to the customer as a credit or price cut" };
+  }
+  if (line.form === "cash" && marketing) {
+    return { treatment: "OpEx", rule: 4, why: "cash paid for a marketing activity" };
+  }
+  return { treatment: "Review", rule: 5, why: "the purpose is not clear enough to decide" };
+}
+
+function accrualCheck(line) {
+  var a = line.activity, p = line.payment;
+  if (!a || !p) {
+    return { flag: "Check dates", why: "the " + (!a ? "activity" : "payment") + " month was not found" };
+  }
+  if (a !== p) {
+    return { flag: "Accrual needed", why: "activity in " + monthLabel(a) + ", payment in " + monthLabel(p) };
+  }
+  return { flag: "No accrual", why: "activity and payment are both in " + monthLabel(a) };
+}
+
+function monthLabel(ym) {
+  var m = /^(\d{4})-(\d{2})$/.exec(ym || "");
+  if (!m) return "an unknown month";
+  return ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+m[2] - 1] + " " + m[1];
+}
+</script>
+
+<script>
+(function () {
+  "use strict";
+  function $(id) { return document.getElementById(id); }
+  function esc(s) { return String(s == null ? "" : s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  var reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, reduce ? 10 : ms); }); }
+  function chipClass(t) { return t === "OpEx" ? "opex" : t === "Contra revenue" ? "contra" : "review"; }
+
+  /* ---------- theme (shared key with the home page) ---------- */
+  (function () {
+    var root = document.documentElement, btn = $("themeBtn");
+    var modes = ["auto", "light", "dark"], labels = { auto: "◐ Auto", light: "☀︎ Light", dark: "☾ Dark" };
+    var mode = "auto";
+    try { mode = localStorage.getItem("portfolio-theme") || "auto"; } catch (e) {}
+    if (modes.indexOf(mode) < 0) mode = "auto";
+    function apply() { if (mode === "auto") root.removeAttribute("data-theme"); else root.setAttribute("data-theme", mode); btn.textContent = labels[mode]; }
+    btn.addEventListener("click", function () { mode = modes[(modes.indexOf(mode) + 1) % 3]; try { localStorage.setItem("portfolio-theme", mode); } catch (e) {} apply(); });
+    apply();
+  })();
+
+  /* ---------- nav highlight ---------- */
+  var links = document.querySelectorAll(".topbar nav a");
+  if ("IntersectionObserver" in window) {
+    var io = new IntersectionObserver(function (es) {
+      es.forEach(function (en) { if (en.isIntersecting) links.forEach(function (a) { a.classList.toggle("on", a.getAttribute("href") === "#" + en.target.id); }); });
+    }, { rootMargin: "-40% 0px -55% 0px" });
+    document.querySelectorAll("section[id]").forEach(function (s) { io.observe(s); });
+  }
+
+  /* ---------- calculator ---------- */
+  (function () {
+    var sMan = $("sMan"), sExt = $("sExt"), sN = $("sN");
+    function upd() {
+      var man = +sMan.value, ext = +sExt.value, n = +sN.value;
+      $("vMan").textContent = man; $("vExt").textContent = ext; $("vN").textContent = n;
+      var save = Math.max(0, man - ext);
+      var month = save * n / 60;
+      $("oMonth").textContent = month.toFixed(month < 10 ? 1 : 0);
+      $("oYear").textContent = Math.round(month * 12).toLocaleString();
+      $("oPct").textContent = man > 0 ? Math.round(save / man * 100) + "%" : "–";
+    }
+    [sMan, sExt, sN].forEach(function (s) { s.addEventListener("input", upd); });
+    upd();
+  })();
+
+  /* ---------- fictional scenarios for the Tidewater Approvals page ---------- */
+  var SCEN = [
+    {
+      id: "TW-20417", layout: "table", partner: "Coral Bay Systems", idOnPage: true,
+      heading: "Funding request for Coral Bay Systems", requester: "Partner program lead",
+      program: "Spring product launch", submitted: "3 Mar 2026", region: "West",
+      purpose: "Coral Bay Systems will co-host a launch event for the new archive storage tier. To close a pilot, one new customer also receives a first-year price concession.",
+      lines: [
+        { name: "Co-marketing launch event", form: "Cash", amount: "$48,000", act: "Mar 2026", pay: "Mar 2026", note: "Venue, promotion and event marketing" },
+        { name: "Customer onboarding credit", form: "Credit", amount: "$30,000", act: "Mar 2026", pay: "Apr 2026", note: "Price concession on the customer's first-year subscription" }
+      ]
+    },
+    {
+      id: "TW-31188", layout: "cards", partner: "Northwind Integrators", idOnPage: false,
+      heading: "Northwind Integrators · Q3 demand plan", requester: "Partner marketing manager",
+      program: "Q3 demand plan", submitted: "18 Jun 2026", region: "Central",
+      purpose: "A paid campaign and a summit booth to grow pipeline in the central region, plus a volume rebate agreed with one end customer.",
+      lines: [
+        { name: "Digital advertising campaign", form: "Cash", amount: "$65,000", act: "Jun 2026", pay: "Aug 2026", note: "Paid search and social advertising" },
+        { name: "Volume rebate for end customer", form: "Credit", amount: "$22,500", act: "Jul 2026", pay: "Jul 2026", note: "Rebate on the customer's annual plan" },
+        { name: "Partner summit sponsorship", form: "Cash", amount: "$12,000", act: "Sep 2026", pay: "Sep 2026", note: "Booth and event marketing" }
+      ]
+    },
+    {
+      id: "TW-40562", layout: "table", partner: "Saltmarsh Data Co.", idOnPage: true,
+      heading: "Funding request for Saltmarsh Data Co.", requester: "Alliance manager",
+      program: "Year-end growth", submitted: "2 Oct 2026", region: "East",
+      purpose: "Joint campaign activity and a webinar series, plus support for a customer pilot. Some details are still being confirmed with the partner.",
+      lines: [
+        { name: "Joint marketing fund", form: "Cash", amount: "$40,000", act: "Oct 2026", pay: "Oct 2026", note: "Campaign spend, part passed on as a discount on the customer's renewal" },
+        { name: "Regional webinar series", form: "Cash", amount: "$9,500", act: "Nov 2026", pay: "", note: "Webinar promotion, payment timing to be confirmed" },
+        { name: "Customer pilot support", form: "", amount: "$18,000", act: "Dec 2026", pay: "Jan 2027", note: "Support for the customer's pilot" }
+      ]
+    }
+  ];
+
+  var PAGE_CSS = [
+    "*{box-sizing:border-box}",
+    "body{margin:0;background:#eef2f3;color:#17252b;font:14px/1.5 system-ui,-apple-system,'Segoe UI',sans-serif}",
+    ".top{display:flex;align-items:center;gap:18px;background:#0f4c5c;color:#e8f4f6;padding:0 18px;height:46px;position:sticky;top:0;z-index:5}",
+    ".logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:15px;color:#fff;white-space:nowrap}",
+    ".logo i{font-style:normal;display:grid;place-items:center;width:24px;height:24px;border-radius:6px;background:#2fa4a9;color:#05303a;font-size:15px}",
+    ".top span{font-size:13px;opacity:.85;white-space:nowrap}.top .me{margin-left:auto}",
+    "@media(max-width:560px){.top span.opt{display:none}}",
+    ".main{padding:18px 20px 60px;max-width:820px}",
+    ".crumb{font-size:12.5px;color:#4f6770;margin-bottom:6px}",
+    "h1{font-size:21px;margin:0 0 6px;line-height:1.25}",
+    ".sub{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px;color:#4f6770}",
+    ".st{display:inline-block;background:#d9f2e3;color:#16613a;font-weight:700;font-size:12px;padding:2px 10px;border-radius:999px}",
+    ".panel{background:#fff;border:1px solid #d6e0e3;border-radius:10px;margin-top:16px}",
+    ".panel h2{font-size:15px;margin:0;padding:11px 16px;border-bottom:1px solid #e4ecee}",
+    ".pb{padding:12px 16px}",
+    "table{border-collapse:collapse;width:100%;font-size:13px}",
+    "th,td{text-align:left;padding:7px 9px;border-bottom:1px solid #e4ecee;vertical-align:top}",
+    "th{font-size:11.5px;text-transform:uppercase;letter-spacing:.04em;color:#4f6770;background:#f5f8f9}",
+    ".kv td:first-child{color:#4f6770;width:38%}",
+    ".scroll{overflow-x:auto}",
+    "td.blank{color:#9aabb1}",
+    "dl{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 18px;margin:0}",
+    "dt{font-size:12px;color:#4f6770}dd{margin:0;font-weight:600}",
+    ".fl{border:1px solid #d6e0e3;border-radius:9px;padding:10px 12px;margin-top:10px}",
+    ".fl h4{margin:0 0 4px;font-size:14px}.fl p{margin:2px 0;font-size:13px;color:#33494f}",
+    ".chain{display:grid;gap:8px}",
+    ".step{display:flex;gap:10px;align-items:center;font-size:13px}",
+    ".dot{width:26px;height:26px;border-radius:50%;background:#d9eef0;color:#0f4c5c;display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}",
+    ".ok{margin-left:auto;color:#16613a;font-weight:700;font-size:12.5px}",
+    ".xr{outline:3px solid #eb6834!important;outline-offset:2px;background:rgba(235,104,52,.13)!important;border-radius:4px;position:relative}",
+    ".xp{position:absolute;right:4px;top:-12px;background:#eb6834;color:#fff;font:700 11px system-ui,sans-serif;padding:2px 8px;border-radius:999px;white-space:nowrap;z-index:9;box-shadow:0 2px 6px rgba(0,0,0,.2)}",
+    ".scan{position:fixed;left:0;right:0;height:3px;background:linear-gradient(90deg,transparent,#eb6834,transparent);opacity:0;pointer-events:none;z-index:20}",
+    ".scan.run{opacity:.9;animation:sc 1s linear infinite}@keyframes sc{from{top:46px}to{top:100%}}",
+    "@media(prefers-reduced-motion:reduce){.scan.run{animation:none}}"
+  ].join("\n");
+
+  function buildPage(sc) {
+    var h = [];
+    h.push("<!DOCTYPE html><html lang='en'><head><meta charset='utf-8'><meta name='viewport' content='width=device-width,initial-scale=1'>");
+    h.push("<title>" + (sc.idOnPage ? sc.id + " · " : "") + esc(sc.heading) + " · Tidewater Approvals</title><style>" + PAGE_CSS + "</style></head><body>");
+    h.push("<div class='top'><span class='logo'><i>≋</i>Tidewater Approvals</span><span>Inbox</span><span class='opt'>My requests</span><span class='opt'>Reports</span><span class='me'>Help</span></div>");
+    h.push("<div class='scan' id='scan'></div><div class='main'>");
+    h.push("<div class='crumb'>Requests › Partner funding › Request details</div>");
+    h.push("<h1>" + esc(sc.heading) + "</h1>");
+    h.push("<div class='sub'>" + (sc.idOnPage ? "<span>Request <b data-field='request-id'>" + sc.id + "</b></span>" : "") + "<span class='st'>Approved</span><span>Submitted " + esc(sc.submitted) + "</span></div>");
+
+    if (sc.layout === "table") {
+      h.push("<div class='panel'><h2>Request details</h2><div class='pb'><table class='kv'>");
+      h.push("<tr><td>Partner</td><td>" + esc(sc.partner) + "</td></tr>");
+      h.push("<tr><td>Requested by</td><td>" + esc(sc.requester) + "</td></tr>");
+      h.push("<tr><td>Program</td><td>" + esc(sc.program) + "</td></tr>");
+      h.push("<tr><td>Region</td><td>" + esc(sc.region) + "</td></tr>");
+      h.push("</table></div></div>");
+    } else {
+      h.push("<div class='panel'><h2>Overview</h2><div class='pb'><dl>");
+      h.push("<div><dt>Requesting team</dt><dd>" + esc(sc.requester) + "</dd></div>");
+      h.push("<div><dt>Plan</dt><dd>" + esc(sc.program) + "</dd></div>");
+      h.push("<div><dt>Region</dt><dd>" + esc(sc.region) + "</dd></div>");
+      h.push("</dl></div></div>");
+    }
+    h.push("<div class='panel'><h2>Purpose</h2><div class='pb'><p style='margin:0'>" + esc(sc.purpose) + "</p></div></div>");
+
+    if (sc.layout === "table") {
+      h.push("<div class='panel'><h2>Funding</h2><div class='pb scroll'><table class='funding'><tr><th>Funding line</th><th>Form</th><th>Amount</th><th>Activity date</th><th>Payment date</th><th>Notes</th></tr>");
+      sc.lines.forEach(function (l) {
+        h.push("<tr><td>" + esc(l.name) + "</td>" + cell(l.form) + cell(l.amount) + cell(l.act) + cell(l.pay) + "<td>" + esc(l.note) + "</td></tr>");
+      });
+      h.push("</table></div></div>");
+    } else {
+      h.push("<div class='panel'><h2>Funding breakdown</h2><div class='pb'>");
+      sc.lines.forEach(function (l) {
+        h.push("<article class='fl'><h4>" + esc(l.name) + "</h4><p>" + esc(l.form) + " · " + esc(l.amount) + "</p><p>Activity " + esc(l.act) + " · Paid " + esc(l.pay) + "</p><p>" + esc(l.note) + "</p></article>");
+      });
+      h.push("</div></div>");
+    }
+    h.push("<div class='panel'><h2>Approval chain</h2><div class='pb chain'>");
+    [["PL", "Partner program lead"], ["FR", "Finance reviewer"], ["RD", "Regional finance director"]].forEach(function (s) {
+      h.push("<div class='step'><span class='dot'>" + s[0] + "</span><span>" + s[1] + "</span><span class='ok'>Approved</span></div>");
+    });
+    h.push("</div></div></div></body></html>");
+    return h.join("");
+    function cell(v) { return v ? "<td>" + esc(v) + "</td>" : "<td class='blank'>—</td>"; }
+  }
+
+  /* ---------- content script (page reader), simulated ---------- */
+  var MONTHS = { jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12 };
+  function toMonth(s) {
+    s = (s || "").trim(); var m;
+    if ((m = /^(\d{4})-(\d{2})/.exec(s))) return m[1] + "-" + m[2];
+    if ((m = /([A-Za-z]{3})[A-Za-z]*\.?\s+(?:\d{1,2},?\s+)?(\d{4})/.exec(s)) && MONTHS[m[1].toLowerCase()]) return m[2] + "-" + ("0" + MONTHS[m[1].toLowerCase()]).slice(-2);
+    return null;
+  }
+  function toAmount(s) {
+    var m = /(?:\$|USD\s?)\s?([\d,]+(?:\.\d+)?)\s*([kKmM])?/.exec(s || "");
+    if (!m) return null;
+    var v = parseFloat(m[1].replace(/,/g, "")); if (m[2]) v *= /k/i.test(m[2]) ? 1e3 : 1e6;
+    return v;
+  }
+  function toForm(s) { s = (s || "").toLowerCase(); var c = /\bcash\b/.test(s), k = /\bcredits?\b/.test(s); return c && !k ? "cash" : k && !c ? "credit" : null; }
+  function txt(el) { return el ? el.textContent.replace(/\s+/g, " ").trim() : ""; }
+
+  function readPage(doc, url) {
+    var out = { trace: [] };
+    function attempt(field, list) {
+      for (var i = 0; i < list.length; i++) {
+        var r = list[i].run();
+        out.trace.push({ field: field, n: i + 1, how: list[i].how, value: r ? r.value : null, el: r ? r.el : null });
+        if (r && r.value) { out[field] = { value: r.value, conf: i === 0 ? "high" : "medium", el: r.el, how: list[i].how }; return; }
+      }
+      out[field] = { value: null, conf: "low", how: "not found" };
+    }
+    function labelled(re) {
+      var cells = doc.querySelectorAll("td, th, dt");
+      for (var i = 0; i < cells.length; i++) {
+        if (re.test(txt(cells[i])) && cells[i].nextElementSibling) return { value: txt(cells[i].nextElementSibling), el: cells[i].parentElement };
+      }
+      return null;
+    }
+
+    attempt("requestId", [
+      { how: "element [data-field=request-id]", run: function () { var e = doc.querySelector("[data-field='request-id']"); return e ? { value: txt(e), el: e } : null; } },
+      { how: "pattern TW-##### in the URL", run: function () { var m = /TW-\d{5}/.exec(url); return m ? { value: m[0], el: null } : null; } },
+      { how: "pattern TW-##### in the tab title", run: function () { var m = /TW-\d{5}/.exec(doc.title); return m ? { value: m[0], el: null } : null; } }
+    ]);
+    attempt("partner", [
+      { how: "row labelled \"Partner\"", run: function () { return labelled(/^Partner$/i); } },
+      { how: "page heading, \"<name> · <plan>\"", run: function () {
+          var h = doc.querySelector("h1"), t = txt(h), m = /^Funding request for (.+)$/i.exec(t) || /^(.+?) · /.exec(t);
+          return m ? { value: m[1], el: h } : null; } },
+      { how: "tab title", run: function () { var m = /for (.+?) · Tidewater/.exec(doc.title); return m ? { value: m[1], el: null } : null; } }
+    ]);
+    attempt("requester", [
+      { how: "row labelled \"Requested by\"", run: function () { return labelled(/^Requested by$/i); } },
+      { how: "item labelled \"Requesting team\"", run: function () { return labelled(/^Requesting team$/i); } }
+    ]);
+
+    /* funding lines: table by headers, then cards under a Funding heading, then loose text */
+    var lines = null, how = "", n = 0, fundEl = null;
+    var tables = doc.querySelectorAll("table");
+    var tStrat = "table whose headers include \"Funding line\" and \"Amount\"";
+    for (var t = 0; t < tables.length && !lines; t++) {
+      var hdr = [], ths = tables[t].querySelectorAll("tr:first-child th");
+      ths.forEach(function (th) { hdr.push(txt(th).toLowerCase()); });
+      if (hdr.indexOf("funding line") < 0 || hdr.indexOf("amount") < 0) continue;
+      var col = function (name) { return hdr.indexOf(name); };
+      lines = []; fundEl = tables[t].closest(".panel") || tables[t];
+      tables[t].querySelectorAll("tr").forEach(function (tr, i) {
+        if (i === 0) return;
+        var td = tr.children, g = function (c) { return c >= 0 && td[c] ? txt(td[c]).replace(/^—$/, "") : ""; };
+        lines.push(lineFrom(g(col("funding line")), g(col("form")), g(col("amount")), g(col("activity date")), g(col("payment date")), g(col("notes")), "high", tr));
+      });
+      how = tStrat; n = 1;
+    }
+    out.trace.push({ field: "lines", n: 1, how: tStrat, value: lines ? lines.length + " lines" : null, el: lines ? fundEl : null });
+    if (!lines) {
+      var cStrat = "cards under a heading starting \"Funding\"";
+      var heads = doc.querySelectorAll("h2");
+      for (var k = 0; k < heads.length && !lines; k++) {
+        if (!/^Funding/i.test(txt(heads[k]))) continue;
+        var cards = heads[k].parentElement.querySelectorAll("article, li");
+        if (!cards.length) continue;
+        lines = []; fundEl = heads[k].parentElement;
+        cards.forEach(function (c) {
+          var parts = []; for (var ci = 0; ci < c.children.length; ci++) parts.push(txt(c.children[ci]));
+          var body = parts.join(" · "), ps = c.querySelectorAll("p");
+          var act = (/Activity:?\s+([A-Za-z]{3,9}\.? \d{4}|\d{4}-\d{2})/.exec(body) || [])[1] || "";
+          var pay = (/(?:Paid|Payment):?\s+([A-Za-z]{3,9}\.? \d{4}|\d{4}-\d{2})/.exec(body) || [])[1] || "";
+          lines.push(lineFrom(txt(c.querySelector("h4, strong")), body, body, act, pay, ps.length ? txt(ps[ps.length - 1]) : "", "medium", c));
+        });
+      }
+      how = cStrat; n = 2;
+      out.trace.push({ field: "lines", n: 2, how: cStrat, value: lines ? lines.length + " lines" : null, el: lines ? fundEl : null });
+    }
+    if (!lines) {
+      how = "dollar amounts near \"cash\" or \"credit\" in the page text"; n = 3; lines = [];
+      out.trace.push({ field: "lines", n: 3, how: how, value: null, el: null });
+    }
+    out.lines = lines; out.linesHow = how; out.linesN = n;
+    return out;
+
+    function lineFrom(name, formS, amtS, actS, payS, note, base, el) {
+      var conf = { form: base, amount: base, activity: base, payment: base }, l = { name: name, note: note, el: el, fallbacks: [] };
+      l.form = toForm(formS);
+      if (!l.form) { l.form = toForm(note); conf.form = l.form ? "medium" : "low"; l.fallbacks.push(l.form ? "form taken from the notes" : "form not found"); }
+      l.amount = toAmount(amtS); if (!l.amount) conf.amount = "low";
+      l.activity = toMonth(actS); if (!l.activity) { conf.activity = "low"; l.fallbacks.push("activity date not found"); }
+      l.payment = toMonth(payS); if (!l.payment) { conf.payment = "low"; l.fallbacks.push("payment date not found"); }
+      l.conf = conf;
+      return l;
+    }
+  }
+
+  /* message passing, the way the two scripts talk in the real extension (stubbed for the page) */
+  var bus = {
+    listener: null,
+    onMessage: function (fn) { bus.listener = fn; },
+    sendMessage: function (msg) { return new Promise(function (res) { setTimeout(function () { bus.listener(msg, res); }, reduce ? 0 : 250); }); }
+  };
+
+  /* ---------- demo wiring ---------- */
+  var frame = $("tFrame"), popup = $("popup"), extBtn = $("extBtn"), xlog = $("xlog");
+  var cur = 0, busy = false, result = null, token = 0;
+
+  bus.onMessage(function (msg, sendResponse) {
+    if (msg && msg.type === "READ_APPROVAL") sendResponse(readPage(frame.contentDocument, "https://" + $("bUrl").textContent));
+  });
+
+  function load(i) {
+    token++; cur = i; busy = false; result = null;
+    var sc = SCEN[i];
+    document.querySelectorAll("#scenBtns button").forEach(function (b) { b.setAttribute("aria-pressed", String(+b.getAttribute("data-s") === i)); });
+    $("bUrl").textContent = "tidewater-approvals.example/requests/" + sc.id;
+    $("bTab").textContent = sc.heading + " · Tidewater Approvals";
+    frame.srcdoc = buildPage(sc);
+    $("ppResults").hidden = true; $("ppCopy").disabled = true; $("ppRead").disabled = false;
+    setStatus("Ready. Nothing has been read yet.", "");
+    xlog.innerHTML = '<div class="xl dim">Waiting for "Read this page"…</div>';
+    $("clip").textContent = "Read the page, then press Copy draft to see the note here.";
+  }
+  document.querySelectorAll("#scenBtns button").forEach(function (b) { b.addEventListener("click", function () { load(+b.getAttribute("data-s")); }); });
+
+  extBtn.addEventListener("click", function () {
+    var open = popup.hidden; popup.hidden = !open; extBtn.setAttribute("aria-expanded", String(open));
+    extBtn.classList.remove("pulse"); $("hint").hidden = true;
+    if (open) $("ppRead").focus();
+  });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && !popup.hidden) { popup.hidden = true; extBtn.setAttribute("aria-expanded", "false"); extBtn.focus(); } });
+
+  function setStatus(t, cls) { var s = $("ppStatus"); s.textContent = t; s.className = "pp-status" + (cls ? " " + cls : ""); }
+  function log(html, cls) { var d = document.createElement("div"); d.className = "xl " + (cls || ""); d.innerHTML = html; xlog.appendChild(d); xlog.scrollTop = xlog.scrollHeight; }
+  function q(v) { return v == null ? '<span class="miss">null</span>' : '<span class="val">"' + esc(v) + '"</span>'; }
+  function money(v) { return v == null ? "amount ?" : "$" + Math.round(v).toLocaleString("en-US"); }
+
+  function clearMarks(doc) { doc.querySelectorAll(".xr").forEach(function (e) { e.classList.remove("xr"); }); doc.querySelectorAll(".xp").forEach(function (e) { e.remove(); }); }
+  function mark(doc, el, label) {
+    clearMarks(doc);
+    if (!el) return;
+    el.classList.add("xr");
+    var host = el.tagName === "TR" ? el.lastElementChild : el.tagName === "TABLE" ? el.parentElement : el;
+    if (host !== el) host.classList.add("xr");
+    if (getComputedStyle(host).position === "static") host.style.position = "relative";
+    var p = doc.createElement("span"); p.className = "xp"; p.textContent = "→ " + label; host.appendChild(p);
+    var win = doc.defaultView, r = el.getBoundingClientRect();
+    win.scrollTo({ top: Math.max(0, r.top + win.scrollY - win.innerHeight / 2 + r.height / 2), behavior: reduce ? "auto" : "smooth" });
+  }
+
+  $("ppRead").addEventListener("click", async function () {
+    if (busy) return; busy = true; var my = ++token;
+    var doc = frame.contentDocument, sc = SCEN[cur];
+    $("ppRead").disabled = true; $("ppCopy").disabled = true;
+    xlog.innerHTML = ""; $("ppResults").hidden = false;
+    ["fId", "fPartner", "fReq"].forEach(function (id) { $(id).textContent = "…"; $(id).className = "missing"; });
+    $("fLines").innerHTML = ""; $("fFlags").innerHTML = "<span>…</span>";
+    setStatus("Reading the page…", "");
+
+    log('<span class="who">popup.js</span>  <span class="fn">chrome.tabs.sendMessage</span>(tab.id, { type: "READ_APPROVAL" })');
+    var scan = doc.getElementById("scan"); if (scan) scan.classList.add("run");
+    var r = await bus.sendMessage({ type: "READ_APPROVAL" });
+    if (my !== token) return;
+    log('<span class="who">content.js</span>  message received, reading the open page (read-only)');
+    await wait(700); if (my !== token) return;
+    if (scan) scan.classList.remove("run");
+
+    var names = { requestId: "Request ID", partner: "Partner", requester: "Requested by", lines: "Funding lines" };
+    for (var i = 0; i < r.trace.length; i++) {
+      var t = r.trace[i], ok = !!t.value;
+      if (ok && t.el) mark(doc, t.el, names[t.field]); else if (!ok) clearMarks(doc);
+      log('<span class="who">content.js</span>  ' + names[t.field] + ' · strategy ' + t.n + ': <span class="why">' + esc(t.how) + '</span> → ' + (ok ? q(t.value) : '<span class="miss">not found, trying the next one</span>'));
+      if (ok) {
+        if (t.field === "requestId") setField("fId", r.requestId);
+        if (t.field === "partner") setField("fPartner", r.partner);
+        if (t.field === "requester") setField("fReq", r.requester);
+      }
+      await wait(ok ? 900 : 550); if (my !== token) return;
+    }
+    if (!r.requester.value) setField("fReq", r.requester);
+
+    r.lines.forEach(function (l, j) {
+      if (l.fallbacks.length) log('<span class="who">content.js</span>  line ' + (j + 1) + ': <span class="warn">' + esc(l.fallbacks.join("; ")) + ' → marked low confidence</span>');
+    });
+    var lean = r.lines.length ? r.lines.length + " lines" : "no lines";
+    log('<span class="who">content.js</span>  <span class="fn">sendResponse</span>({ requestId, partner, requester, lines: [' + lean + '] }) <span class="why">· each value carries its strategy and confidence</span>');
+    await wait(600); if (my !== token) return;
+
+    var flags = [];
+    for (var k = 0; k < r.lines.length; k++) {
+      var l = r.lines[k], d = decideTreatment(l), a = accrualCheck(l);
+      l.decision = d; l.accrual = a;
+      mark(doc, l.el, "line " + (k + 1));
+      log('<span class="who">popup.js</span>  <span class="fn">decideTreatment</span>(line ' + (k + 1) + ') → rule ' + d.rule + ' → ' + q(d.treatment) + ' <span class="why">· ' + esc(d.why) + '</span>');
+      log('<span class="who">popup.js</span>  <span class="fn">accrualCheck</span>(line ' + (k + 1) + ') → ' + (a.flag === "Accrual needed" || a.flag === "Check dates" ? '<span class="warn">' + a.flag + '</span>' : q(a.flag)) + ' <span class="why">· ' + esc(a.why) + '</span>');
+      addLine(l, k);
+      if (d.treatment === "Review") flags.push("Line " + (k + 1) + ": treatment, " + d.why);
+      if (a.flag === "Check dates") flags.push("Line " + (k + 1) + ": dates, " + a.why);
+      await wait(1000); if (my !== token) return;
+    }
+    clearMarks(doc);
+    doc.defaultView.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+    $("fFlags").innerHTML = flags.length ? "<span style='color:var(--warn)'>" + flags.length + " item" + (flags.length > 1 ? "s" : "") + " flagged in the lines above. Check them before using the draft.</span>" : "<span style='color:var(--g-text)'>Nothing flagged. A person still confirms the draft.</span>";
+    r.flags = flags; r.sc = sc; result = r;
+    log('<span class="val">✓ Done.</span> ' + (flags.length ? '<span class="warn">' + flags.length + ' review flag' + (flags.length > 1 ? "s" : "") + '.</span> ' : "") + 'Press Copy draft for the note.');
+    setStatus(flags.length ? "Read. " + flags.length + " item" + (flags.length > 1 ? "s need" : " needs") + " a review." : "Read. Draft ready to copy.", flags.length ? "warn" : "ok");
+    $("ppCopy").disabled = false; $("ppRead").disabled = false; busy = false;
+  });
+
+  function setField(id, f) {
+    var el = $(id);
+    el.textContent = f.value || "Not found, check manually";
+    el.className = f.value ? "" : "missing";
+    el.title = f.value ? "Found by: " + f.how : "";
+  }
+  function addLine(l, k) {
+    var d = l.decision, a = l.accrual, lows = [];
+    ["form", "amount", "activity", "payment"].forEach(function (f) { if (l.conf[f] === "low") lows.push(f); });
+    var div = document.createElement("div"); div.className = "pp-line";
+    div.innerHTML = '<div class="top"><span class="nm">' + (k + 1) + ". " + esc(l.name || "Unnamed line") + '</span><span class="chip ' + chipClass(d.treatment) + '">' + d.treatment + "</span></div>" +
+      '<div class="sub">' + (l.form ? l.form.charAt(0).toUpperCase() + l.form.slice(1) : "Form ?") + " · " + money(l.amount) + " · rule " + d.rule + "</div>" +
+      '<div class="acc">' + (a.flag === "No accrual" ? '<span style="color:var(--g-text)">No accrual</span>' : '<span style="color:var(--warn);font-weight:700">' + a.flag + "</span>") + ' <span class="muted">(' + esc(a.why) + ")</span></div>" +
+      (lows.length ? '<div class="flag">Low confidence: ' + lows.join(", ") + "</div>" : "");
+    $("fLines").appendChild(div);
+  }
+
+  function buildNote(r) {
+    var L = [];
+    L.push("DRAFT accounting treatment, for review");
+    L.push("Request: " + (r.requestId.value || "not found") + "   Partner: " + (r.partner.value || "not found"));
+    L.push("Requested by: " + (r.requester.value || "not found"));
+    L.push("");
+    r.lines.forEach(function (l, i) {
+      L.push((i + 1) + ". " + (l.name || "Unnamed line") + " | " + (l.form ? l.form.charAt(0).toUpperCase() + l.form.slice(1) : "Form ?") + " | " + money(l.amount));
+      L.push("   Treatment: " + l.decision.treatment + " (rule " + l.decision.rule + ": " + l.decision.why + ")");
+      L.push("   Accrual: " + l.accrual.flag + " (" + l.accrual.why + ")");
+    });
+    L.push("");
+    if (r.flags.length) { L.push("Needs review:"); r.flags.forEach(function (f) { L.push(" - " + f); }); }
+    else L.push("Needs review: none flagged");
+    L.push("");
+    L.push("Read from the open page only. Nothing was stored or sent.");
+    return L.join("\n");
+  }
+  $("ppCopy").addEventListener("click", function () {
+    if (!result) return;
+    var note = buildNote(result), btn = this;
+    $("clip").textContent = note; $("clip").classList.remove("new"); void $("clip").offsetWidth; $("clip").classList.add("new");
+    log('<span class="who">popup.js</span>  <span class="fn">navigator.clipboard.writeText</span>(note) → ' + note.split("\n").length + " lines");
+    function done() { btn.textContent = "Copied"; setTimeout(function () { btn.textContent = "Copy draft"; }, 1800); }
+    try { navigator.clipboard.writeText(note).then(done, done); } catch (e) { done(); }
+  });
+
+  load(0);
+  window.__demo = { load: load, state: function () { return { busy: busy, result: !!result }; } };
+
+  /* ---------- architecture diagram ---------- */
+  (function () {
+    var NS = "http://www.w3.org/2000/svg", svg = $("archSvg");
+    function el(name, attrs, text, parent) { var e = document.createElementNS(NS, name); for (var k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; (parent || svg).appendChild(e); return e; }
+    var COL = { io: "var(--muted)", pop: "var(--a)", read: "var(--b)", out: "var(--g)" };
+    var GROUP = { io: "You and configuration", pop: "Popup and messaging", read: "Reading the page", out: "Rules and output" };
+    var W = 180, H = 64;
+    var N = [
+      { id: "MF", x: 30, y: 80, g: "io", t: "Manifest", p: "what it may touch", k: "manifest.json · MV3",
+        plain: "The extension's permission list. It can run only on the approvals site, and only after you click.",
+        tech: "Manifest V3 with <code>activeTab</code> and <code>scripting</code>, and host access limited to the approvals site. No <code>storage</code> permission, and no host access for any other site." },
+      { id: "U", x: 30, y: 200, g: "io", t: "You", p: "one click", k: "toolbar → Read this page",
+        plain: "With an approval open, you click the extension icon, then Read this page.",
+        tech: "Opening the popup grants temporary access to the active tab. If the tab isn't an approval page, the popup says so and stops." },
+      { id: "PU", x: 270, y: 200, g: "pop", t: "Popup", p: "asks, then shows", k: "popup.html + popup.js",
+        plain: "The small window from the toolbar. It asks the page reader for the facts, then shows the draft.",
+        tech: "<code>chrome.tabs.query</code> finds the active tab, then <code>chrome.tabs.sendMessage(tabId, { type: \"READ_APPROVAL\" })</code>. It handles a missing reader (refresh the page) and an empty response." },
+      { id: "CS", x: 510, y: 80, g: "read", t: "Content script", p: "the page reader", k: "content.js",
+        plain: "A reader that runs inside the approval page and picks out the request, the partner and each funding line.",
+        tech: "Listens with <code>chrome.runtime.onMessage</code>. Each field has an ordered list of strategies (labelled element, table headers, section cards, URL or title). Every value is returned with the strategy that found it and a confidence level." },
+      { id: "PG", x: 750, y: 80, g: "read", t: "Approval page", p: "what you can see", k: "the page DOM",
+        plain: "The approval you already have open, seen with your own access. Only what's on screen is read.",
+        tech: "Read-only DOM access. No clicks, no form edits and no extra requests." },
+      { id: "RE", x: 270, y: 320, g: "out", t: "Rules engine", p: "first match wins", k: "decideTreatment()",
+        plain: "Runs each funding line through a short, ordered list of if/then rules, then checks whether an accrual is needed.",
+        tech: "A fixed-priority list. Weak or missing input returns Review before any treatment rule runs. <code>accrualCheck()</code> compares the activity month with the payment month." },
+      { id: "CB", x: 510, y: 320, g: "out", t: "Clipboard", p: "a ready note", k: "navigator.clipboard",
+        plain: "Copy draft turns the result into a short plain-text note, with every flag listed.",
+        tech: "<code>navigator.clipboard.writeText()</code> from the popup, after a click. The clipboard is the only output." },
+      { id: "DOC", x: 750, y: 320, g: "io", t: "Your review", p: "paste and check", k: "a person decides",
+        plain: "You paste the note into your review and settle anything marked Review or Check dates.",
+        tech: "Nothing is saved by the extension. The draft becomes a decision only when a person confirms it." }
+    ];
+    var E = [
+      { id: "U-PU", d: "M210,232 H270" },
+      { id: "MF-PU", d: "M210,112 H330 V200", l: "permissions", lx: 268, ly: 104 },
+      { id: "PU-CS", d: "M450,232 H600 V144", l: "message", lx: 528, ly: 224 },
+      { id: "CS-PG", d: "M690,112 H750", l: "reads", lx: 720, ly: 104 },
+      { id: "CS-PU", d: "M510,112 H400 V200", l: "fields + confidence", lx: 455, ly: 104 },
+      { id: "PU-RE", d: "M360,264 V320", l: "decide", lx: 368, ly: 296, a: "start" },
+      { id: "RE-CB", d: "M450,352 H510", l: "copy", lx: 480, ly: 344 },
+      { id: "CB-DOC", d: "M690,352 H750", l: "paste", lx: 720, ly: 344 }
+    ];
+    var WALK = [
+      { n: ["U"], e: [], c: "<b>1.</b> You open an approval, click the extension icon, then <b>Read this page</b>." },
+      { n: ["PU", "MF"], e: ["U-PU", "MF-PU"], c: "<b>2.</b> The popup opens. The manifest limits it to the approvals site and to the tab you clicked on." },
+      { n: ["CS"], e: ["PU-CS"], c: "<b>3.</b> The popup sends one message, <code>READ_APPROVAL</code>, to the content script in that tab." },
+      { n: ["PG"], e: ["CS-PG"], c: "<b>4.</b> The content script reads the page, trying each field's strategies in order until one works." },
+      { n: ["PU"], e: ["CS-PU"], c: "<b>5.</b> It sends back plain data. Every value says how it was found and how confident the reader is." },
+      { n: ["RE"], e: ["PU-RE"], c: "<b>6.</b> The rules engine gives each line a draft treatment, or Review, and runs the accrual check." },
+      { n: ["CB"], e: ["RE-CB"], c: "<b>7.</b> <b>Copy draft</b> writes a plain-text note to the clipboard." },
+      { n: ["DOC"], e: ["CB-DOC"], c: "<b>8.</b> You paste it and check the flags. Nothing was stored or sent anywhere." }
+    ];
+    var defs = el("defs", {});
+    [["arw", "var(--axis)"], ["arwOn", "var(--a)"]].forEach(function (m) {
+      var mk = el("marker", { id: m[0], viewBox: "0 0 10 10", refX: 9, refY: 5, markerWidth: 7, markerHeight: 7, orient: "auto-start-reverse" }, null, defs);
+      el("path", { d: "M0,0 L10,5 L0,10 z", fill: m[1] }, null, mk);
+    });
+    el("rect", { x: 12, y: 44, width: 936, height: 370, rx: 14, fill: "none", stroke: "var(--axis)", "stroke-width": 1.5, "stroke-dasharray": "6 5" });
+    el("text", { x: 20, y: 32, "font-size": 12.5, "font-weight": 600, fill: "var(--muted)" }, "Your Chrome browser · no server, no network calls, nothing stored");
+    el("rect", { x: 738, y: 66, width: 204, height: 92, rx: 12, fill: "none", stroke: "var(--b)", "stroke-opacity": .5, "stroke-width": 1.5, "stroke-dasharray": "4 4" });
+    el("text", { x: 840, y: 176, "text-anchor": "middle", "font-size": 12, "font-weight": 600, fill: "var(--muted)" }, "approval tab");
+    var eEls = {};
+    E.forEach(function (e) {
+      var p = el("path", { d: e.d, fill: "none", stroke: "var(--axis)", "stroke-width": 2, "marker-end": "url(#arw)", "stroke-linejoin": "round" });
+      var t = e.l ? el("text", { x: e.lx, y: e.ly, "text-anchor": e.a || "middle", "font-size": 11.5, fill: "var(--muted)" }, e.l) : null;
+      eEls[e.id] = { p: p, t: t };
+    });
+    var nEls = {}, byId = {};
+    N.forEach(function (n) {
+      byId[n.id] = n;
+      var g = el("g", { class: "node", tabindex: 0, role: "button", "aria-label": n.t + ". " + n.plain });
+      g.style.cursor = "pointer";
+      var r = el("rect", { x: n.x, y: n.y, width: W, height: H, rx: 12, fill: "var(--surface)", stroke: "var(--border)", "stroke-width": 1.5 }, null, g);
+      el("rect", { x: n.x + 8, y: n.y + 14, width: 5, height: 36, rx: 2.5, fill: COL[n.g] }, null, g);
+      el("text", { x: n.x + W / 2 + 5, y: n.y + 28, "text-anchor": "middle", "font-size": 14.5, "font-weight": 700, fill: "var(--ink)" }, n.t, g);
+      var sub = el("text", { x: n.x + W / 2 + 5, y: n.y + 47, "text-anchor": "middle", "font-size": 12, fill: "var(--muted)" }, n.p, g);
+      nEls[n.id] = { g: g, r: r, sub: sub };
+      g.addEventListener("click", function (ev) { ev.stopPropagation(); stop(); focusNode(n.id); });
+      g.addEventListener("keydown", function (ev) { if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); stop(); focusNode(n.id); } });
+    });
+    function detail(n) {
+      $("archDetail").innerHTML = '<div class="eyebrow" style="color:' + COL[n.g] + '">' + GROUP[n.g] + "</div>" +
+        '<h3 style="font-size:18px">' + n.t + ' <small class="muted mono" style="font-weight:400">' + esc(n.k) + "</small></h3>" +
+        '<p><b>In plain English.</b> <span class="ink2">' + n.plain + "</span></p>" +
+        '<p><b>Technically.</b> <span class="ink2">' + n.tech + "</span></p>";
+    }
+    function paint(nodes, edges, dim) {
+      N.forEach(function (n) { var x = nEls[n.id], on = nodes.indexOf(n.id) >= 0; x.r.setAttribute("stroke", on ? "var(--a)" : "var(--border)"); x.r.setAttribute("stroke-width", on ? 3 : 1.5); x.g.style.opacity = dim && !on ? .35 : 1; });
+      E.forEach(function (e) {
+        var x = eEls[e.id], on = edges.indexOf(e.id) >= 0;
+        x.p.setAttribute("stroke", on ? "var(--a)" : "var(--axis)"); x.p.setAttribute("stroke-width", on ? 3 : 2); x.p.setAttribute("marker-end", on ? "url(#arwOn)" : "url(#arw)");
+        x.p.style.opacity = dim && !on ? .3 : 1;
+        if (x.t) { x.t.style.opacity = dim && !on ? .3 : 1; x.t.setAttribute("fill", on ? "var(--a)" : "var(--muted)"); }
+      });
+    }
+    function focusNode(id) {
+      var conn = E.filter(function (e) { var s = e.id.split("-"); return s[0] === id || s[1] === id; });
+      var ids = []; conn.forEach(function (e) { ids.push(e.id); });
+      paint([id], ids, true); detail(byId[id]);
+      $("archCap").innerHTML = "<b>" + byId[id].t + "</b> and its connections are highlighted. Click empty space to reset.";
+    }
+    svg.addEventListener("click", function () { stop(); paint([], [], false); $("archCap").innerHTML = "Click a box to see what it does, or follow one click through the extension."; });
+    var step = -1, timer = null;
+    function show(i) { step = i; var w = WALK[i]; paint(w.n, w.e, true); detail(byId[w.n[0]]); $("archCap").innerHTML = w.c; $("walkPrev").disabled = i <= 0; $("walkNext").disabled = i >= WALK.length - 1; }
+    function stop() { if (timer) { clearInterval(timer); timer = null; } $("walkPlay").textContent = "▶ Follow one click"; }
+    $("walkPlay").addEventListener("click", function () {
+      if (timer) { stop(); return; }
+      show(step >= WALK.length - 1 || step < 0 ? 0 : step);
+      if (reduce) { $("walkNext").disabled = false; return; }
+      $("walkPlay").textContent = "❚❚ Pause";
+      timer = setInterval(function () { if (step >= WALK.length - 1) { stop(); return; } show(step + 1); }, 3000);
+    });
+    $("walkPrev").addEventListener("click", function () { stop(); if (step > 0) show(step - 1); });
+    $("walkNext").addEventListener("click", function () { stop(); if (step < WALK.length - 1) show(step + 1); });
+    function labels(tech) {
+      N.forEach(function (n) { var s = nEls[n.id].sub; s.textContent = tech ? n.k : n.p; s.setAttribute("font-family", tech ? "ui-monospace, Menlo, monospace" : "inherit"); s.setAttribute("font-size", tech ? 11 : 12); });
+      $("lblPlain").setAttribute("aria-pressed", String(!tech)); $("lblTech").setAttribute("aria-pressed", String(tech));
+    }
+    $("lblPlain").addEventListener("click", function () { labels(false); });
+    $("lblTech").addEventListener("click", function () { labels(true); });
+  })();
+
+  /* ---------- rules playground ---------- */
+  (function () {
+    var list = $("rList");
+    RULES.forEach(function (r) {
+      var li = document.createElement("li"); li.setAttribute("data-r", r.n);
+      li.innerHTML = '<span class="rn">' + r.n + "</span><span>" + r.test + '</span><span class="chip ' + chipClass(r.out) + '">' + r.out + "</span>";
+      list.appendChild(li);
+    });
+    function run() {
+      var form = $("rForm").value, conf = $("rConf").value;
+      var line = { name: "", note: $("rText").value, form: form || null, amount: 10000, activity: $("rAct").value || null, payment: $("rPay").value || null,
+        conf: { form: form ? conf : "low", amount: "high" } };
+      var d = decideTreatment(line), a = accrualCheck(line);
+      list.querySelectorAll("li").forEach(function (li) {
+        var n = +li.getAttribute("data-r");
+        li.className = n < d.rule ? "passed" : n === d.rule ? "fired" : "unreached";
+      });
+      var o = $("rOut"); o.textContent = d.treatment; o.className = "chip " + chipClass(d.treatment);
+      var ao = $("aOut"); ao.textContent = a.flag; ao.className = "chip " + (a.flag === "No accrual" ? "ok" : "review");
+      var both = !!(line.activity && line.payment);
+      $("aChecks").innerHTML =
+        '<li class="' + (line.activity ? "y" : "n") + '">Activity month found' + (line.activity ? ": " + monthLabel(line.activity) : "") + "</li>" +
+        '<li class="' + (line.payment ? "y" : "n") + '">Payment month found' + (line.payment ? ": " + monthLabel(line.payment) : "") + "</li>" +
+        '<li class="' + (!both ? "" : line.activity === line.payment ? "y" : "n") + '">Same month' + (!both ? " (can't tell yet)" : line.activity === line.payment ? "" : ", so the cost and the cash land in different months") + "</li>";
+      $("rWhy").innerHTML = "Rule " + d.rule + " fired: " + esc(d.why) + ". Accrual: " + esc(a.why) + ".";
+    }
+    ["rForm", "rConf", "rAct", "rPay", "rText"].forEach(function (id) { $(id).addEventListener("input", run); $(id).addEventListener("change", run); });
+    document.querySelectorAll(".samples button").forEach(function (b) {
+      b.addEventListener("click", function () { $("rText").value = b.getAttribute("data-t"); $("rForm").value = b.getAttribute("data-f"); run(); });
+    });
+    run();
+    $("ruleCode").textContent = "// Simplified illustrative rules, written for this page\n\n" + decideTreatment.toString() + "\n\n" + accrualCheck.toString();
+  })();
+})();
+</script>
+</body>
+</html>
