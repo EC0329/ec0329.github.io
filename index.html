@@ -81,12 +81,13 @@ a.card:hover .go span { transform: translateX(3px); }
 .how span { font-size: 14px; color: var(--ink-2); }
 footer { padding: 34px 0 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); margin-top: 56px; }
 /* intro */
-#intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--page); transition: opacity .6s ease, visibility .6s; cursor: pointer; }
+#intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--page); transition: opacity .55s ease .1s, visibility .65s; cursor: pointer; }
+#intro svg { transition: transform .6s cubic-bezier(.4,0,.2,1), opacity .45s ease, filter .6s ease; }
 #intro.gone { opacity: 0; visibility: hidden; }
-#intro .ink { fill: none; stroke: var(--ink); stroke-width: 7; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 400; stroke-dashoffset: 400; animation: draw 1.1s ease forwards; }
-#intro .ink:nth-of-type(2) { animation-delay: .9s; animation-duration: .5s; }
-#intro .ink:nth-of-type(3) { animation-delay: 1.45s; animation-duration: .5s; }
-#intro .dot { fill: var(--ink); opacity: 0; animation: pop .25s 1.35s ease forwards; }
+#intro.gone svg { transform: translateY(-18px) scale(.94); opacity: 0; filter: blur(6px); }
+#intro .ink { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.35s cubic-bezier(.65,0,.35,1) .15s forwards; }
+#intro .dot { fill: var(--ink); transform-box: fill-box; transform-origin: center; transform: scale(0); animation: dotpop .38s cubic-bezier(.34,1.56,.64,1) 1.45s forwards; }
+@keyframes dotpop { to { transform: scale(1); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes pop { to { opacity: 1; } }
 
@@ -187,11 +188,9 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
 
 
 <div id="intro" aria-hidden="true">
-  <svg viewBox="0 0 220 120" width="340" height="186">
-    <path class="ink" d="M18,96 C30,62 42,22 34,14 C26,8 20,40 18,96 M18,96 C26,70 44,58 52,66 C58,72 54,86 56,96 C60,102 70,98 76,90" />
-    <path class="ink" d="M92,70 C92,80 90,90 94,96 C98,100 106,96 110,90" />
-    <circle class="dot" cx="94" cy="52" r="4.5" />
-    <path class="ink" d="M126,96 C140,88 160,92 176,80 C190,70 196,60 204,52" />
+  <svg viewBox="0 0 140 120" width="260" height="223">
+    <path class="ink" pathLength="1" d="M14,94 C28,88 40,70 46,50 C51,32 49,16 41,16 C33,16 30,34 30,56 C30,72 31,84 30,96 C34,82 42,68 53,68 C63,68 64,80 64,88 C64,95 68,98 74,96 C82,93 87,84 90,74 C89,84 88,92 92,96 C96,99 104,97 112,90 C118,85 122,80 126,76" />
+    <circle class="dot" cx="91" cy="52" r="4.6" />
   </svg>
 </div>
 
@@ -201,9 +200,8 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     <div class="hero-l">
       <div class="float-wrap" id="floatWrap">
         <h1 class="name" aria-label="Emma Chang">Emma Chang</h1>
-        <p class="role">Financial Analyst · AI builder</p>
+        <p class="role">Financial Analyst @ AWS Revenue</p>
       </div>
-      <p class="line">I turn slow, rule-heavy finance reviews into AI agents and tools. The model reads the documents, code applies the rules, and a person signs off.</p>
       <div class="chips"><span>Claude Code</span><span>Kiro</span><span>Python</span><span>JavaScript</span><span>SQL</span><span>Excel automation</span><span>Contract review</span></div>
       <div class="cta">
         <a class="btn primary" href="#projects">See my projects</a>
@@ -379,8 +377,8 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) { intro.remove(); return; }
   document.body.classList.add("pre");
   var done=false;
-  function hideIntro(){ if(done) return; done=true; intro.classList.add("gone"); setTimeout(function(){ document.body.classList.remove("pre"); },250); setTimeout(function(){ intro.remove(); },800); }
-  intro.addEventListener("click",hideIntro); setTimeout(hideIntro,2400);
+  function hideIntro(){ if(done) return; done=true; intro.classList.add("gone"); setTimeout(function(){ document.body.classList.remove("pre"); },320); setTimeout(function(){ intro.remove(); },900); }
+  intro.addEventListener("click",hideIntro); setTimeout(hideIntro,2150);
 })();
 </script>
 <script>
