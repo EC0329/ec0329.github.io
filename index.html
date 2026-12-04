@@ -70,6 +70,12 @@ a.card:hover, a.card:focus-visible { transform: translateY(-3px); border-color: 
 a.card:hover .go span { transform: translateX(3px); }
 .go span { display: inline-block; transition: transform .18s; }
 .card.soon { opacity: .85; }
+.card .tldr { margin: 4px 0 12px; padding: 10px 12px; border-radius: 10px; background: var(--a-soft); font-size: 14.5px; line-height: 1.5; }
+.card .tldr .lbl { display: block; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--a); margin-bottom: 3px; }
+.card .tldr .lbl i { font-style: normal; font-weight: 600; color: var(--muted); letter-spacing: .04em; text-transform: none; }
+.card .tldr .tx { color: var(--ink); transition: color .3s; }
+.card .tldr .tx.scr { color: var(--muted); }
+.card .tldr.done .lbl i { display: none; }
 .card ul { margin: 0 0 6px; padding-left: 18px; color: var(--ink-2); font-size: 14px; }
 .card li { margin: 3px 0; }
 
@@ -227,6 +233,7 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     <a data-short="Open-source Agent" class="card" href="projects/contract-review-agent.html">
       <span class="status live">Live demo · open source</span>
       <h3>AI Contract Review Agent</h3>
+      <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="An AI assistant that reads pricing contracts and fills in the review spreadsheet for you. Anything unusual gets flagged for a person to check."></span></div>
       <p>Reviews pricing agreements and fills in a review workbook. It extracts the commercial terms, checks them against a rulebook and flags anything outside the expected ranges.</p>
       <ul>
         <li>"LLM reads, code decides": the model extracts the facts and a YAML rulebook makes the calls</li>
@@ -240,6 +247,7 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     <a data-short="Fund Requests" class="card" href="projects/fund-request-classification.html">
       <span class="status live">Live demo</span>
       <h3>Fund Request Classification</h3>
+      <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="When a company pays a partner, someone has to decide how to book it. My rules make that call on their own, and AI researches the tricky ones."></span></div>
       <p>Picks the accounting treatment (expense vs contra revenue) for partner fund requests. I designed the weighted, multi-criteria rules, then helped build an app that researches the requests the rules can't settle.</p>
       <ul>
         <li>The rules settle the clear cases, and an LLM with web search researches the rest</li>
@@ -253,6 +261,7 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     <a data-short="Pricing Agreements" class="card" href="projects/contract-review-agent.html">
       <span class="status live">Live demo</span>
       <h3>Pricing Agreement Review Agent</h3>
+      <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="Instead of reading every pricing contract by hand, the team starts from a finished first draft. Every answer points back to the clause it came from."></span></div>
       <p>Reviews every pricing agreement assigned to a reviewer and fills in the team's monthly review workbook. Built in two versions, one in Claude Code and one in Kiro.</p>
       <ul>
         <li>Reads signed PDFs in memory and applies a pricing rulebook I wrote</li>
@@ -266,6 +275,7 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     <a data-short="Amendments" class="card" href="projects/amendment-classifier.html">
       <span class="status live">Live demo</span>
       <h3>Contract Amendment Classifier</h3>
+      <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="Hand it a list of contract changes and it tells you which ones change what the customer committed to, with a one-line reason for each."></span></div>
       <p>Decides whether each amendment on a monthly list changes the committed value or the term, and writes the answer and the reason.</p>
       <ul>
         <li>Reads each signed amendment in memory, with nothing saved</li>
@@ -279,6 +289,7 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     <a data-short="Approval Extractor" class="card" href="projects/approval-extractor.html">
       <span class="status live">Live demo</span>
       <h3>Approval Extractor (Chrome extension)</h3>
+      <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="A one-click browser button that reads an approval page and writes the accounting note for you. No AI, just clear rules."></span></div>
       <p>A one-click Chrome extension that reads an open approval page and copies a draft accounting treatment for each funding line, ready to paste.</p>
       <ul>
         <li>A page reader and a rules engine, connected only by message passing</li>
@@ -292,6 +303,7 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
     <a data-short="Partner Agreements" class="card" href="projects/partner-agreement-review.html">
       <span class="status live">Live demo</span>
       <h3>Partner Agreement Review Agent</h3>
+      <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="It matches each partner deal with its approval, gathers the paperwork and drafts the accounting answer for a reviewer to confirm."></span></div>
       <p>Matches each partner agreement to its approval record, collects the supporting documents and drafts the accounting treatment for a reviewer.</p>
       <ul>
         <li>Finds the linked approval from the agreement's key terms</li>
@@ -384,7 +396,7 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
   document.body.classList.add("pre");
   var stage=document.getElementById("introStage"), done=false, timers=[], raf=0;
   function later(f,ms){ timers.push(setTimeout(f,ms)); }
-  function hideIntro(){ if(done) return; done=true; timers.forEach(clearTimeout); intro.classList.add("gone");
+  function hideIntro(){ if(done) return; done=true; timers.forEach(clearTimeout); intro.classList.add("gone"); setTimeout(function(){ document.dispatchEvent(new Event("intro:done")); },260);
     setTimeout(function(){ document.body.classList.remove("pre"); },320); setTimeout(function(){ cancelAnimationFrame(raf); intro.remove(); },900); }
   intro.addEventListener("click",hideIntro); addEventListener("keydown",hideIntro,{once:true});
   var css=getComputedStyle(document.documentElement);
@@ -500,6 +512,51 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
   svg.addEventListener("pointerleave",function(){ mouse=null; });
   svg.addEventListener("pointermove",function(e){ if(!drag) return; var p=pt(e); drag.moved+=Math.abs(p.x-drag.x)+Math.abs(p.y-drag.y); drag.x=p.x; drag.y=p.y; });
   svg.addEventListener("pointerup",function(){ if(!drag) return; var n=drag; drag=null; svg.classList.remove("dragging"); if(n.card&&n.card.getAttribute("href")&&n.moved<6) location.href=n.card.getAttribute("href"); });
+})();
+</script>
+<script>
+(function(){
+  var G="ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789#%&@$*+=/<>";
+  var reduce=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  function rnd(){ return G[Math.floor(Math.random()*G.length)]; }
+  function scramble(t){ var o=""; for(var i=0;i<t.length;i++) o+= /\s/.test(t[i])?t[i]:rnd(); return o; }
+  function decode(set, text, dur, delay, done){
+    if(reduce){ set(text); done&&done(); return; }
+    var start=performance.now()+(delay||0), n=text.length;
+    if(set._iv) clearInterval(set._iv);
+    set(scramble(text));
+    set._iv=setInterval(function(){ var t=performance.now()-start, o="";
+      for(var i=0;i<n;i++){ var ch=text[i]; o+= (/\s/.test(ch) || t>= (i/n)*dur) ? ch : rnd(); }
+      set(o); if(t>=dur){ clearInterval(set._iv); set(text); done&&done(); } },32);
+  }
+  window.__decode=decode;
+
+  /* project cards: plain-English line decodes on hover */
+  var hover=matchMedia("(hover: hover)").matches;
+  document.querySelectorAll(".card .tldr").forEach(function(box){
+    var tx=box.querySelector(".tx"), text=tx.getAttribute("data-text"), card=box.closest(".card");
+    function set(v){ tx.textContent=v; }
+    set(scramble(text)); tx.classList.add("scr");
+    if(!hover){ box.querySelector(".lbl i").textContent="· decoding"; }
+    function run(){ tx.classList.remove("scr"); box.classList.add("done"); decode(set, text, Math.min(1100, 300+text.length*6)); }
+    if(hover){ card.addEventListener("mouseenter", run); card.addEventListener("focus", run); }
+    else if("IntersectionObserver" in window){ var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ run(); io.disconnect(); } }); },{threshold:.6}); io.observe(card); }
+    else run();
+  });
+
+  /* hero decodes in after the intro */
+  function textNodes(el){ var w=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,null), out=[], n; while((n=w.nextNode())) if(n.nodeValue.trim()) out.push(n); return out; }
+  function heroDecode(){
+    var chs=[].slice.call(document.querySelectorAll(".hero .name .ch"));
+    chs.forEach(function(c,i){ var final=c.textContent; decode(function(v){ c.textContent=v; }, final, 1, 120+i*70); });
+    var targets=[[".hero .role",650,250]];
+    document.querySelectorAll(".hero .chips span").forEach(function(el,i){ targets.push([el,420,420+i*70]); });
+    document.querySelectorAll(".hero .cta .btn").forEach(function(el,i){ targets.push([el,450,700+i*90]); });
+    targets.push([".hero .scroll",500,950]);
+    targets.forEach(function(t){ var el=typeof t[0]==="string"?document.querySelector(t[0]):t[0]; if(!el) return;
+      textNodes(el).forEach(function(n){ var final=n.nodeValue; decode(function(v){ n.nodeValue=v; }, final, t[1], t[2]); }); });
+  }
+  if(document.getElementById("intro")) document.addEventListener("intro:done", heroDecode, {once:true});
 })();
 </script>
 </body>
