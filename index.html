@@ -76,6 +76,46 @@ a.card:hover .go span { transform: translateX(3px); }
 .card .tldr .tx { color: var(--ink); transition: color .3s; }
 .card .tldr .tx.scr { color: var(--muted); }
 .card .tldr.done .lbl i { display: none; }
+/* flip card */
+.flipcard { padding: 0; background: none; border: 0; box-shadow: none; perspective: 1400px; }
+a.flipcard:hover, a.flipcard:focus-visible { transform: none; box-shadow: none; border: 0; }
+.flipcard .face { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: var(--shadow); padding: 22px; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform .75s cubic-bezier(.4,.1,.2,1), border-color .18s, box-shadow .18s; }
+.flipcard .front { position: relative; display: flex; flex-direction: column; min-height: 330px; height: 100%; }
+.flipcard .back { position: absolute; inset: 0; transform: rotateY(180deg); display: flex; flex-direction: column; gap: 12px; border-color: var(--a); box-shadow: 0 0 0 3px var(--a-soft), var(--shadow); cursor: default; }
+.flipcard:hover .front, .flipcard:focus-visible .front { border-color: var(--a); box-shadow: 0 0 0 3px var(--a-soft), var(--shadow); }
+.flipcard.flipped .front { transform: rotateY(-180deg); }
+.flipcard.flipped .back { transform: rotateY(0); }
+.front-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 14px; }
+.front-foot .go { margin-top: 0; }
+.tryit { font-size: 13px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: var(--ink); color: var(--page); cursor: pointer; }
+.bk-head { display: flex; align-items: baseline; gap: 10px; }
+.bk-head b { font-size: 18px; } .bk-head span { color: var(--muted); font-size: 13.5px; }
+.bk-x { margin-left: auto; cursor: pointer; font-weight: 600; } .bk-x:hover { color: var(--ink); }
+.mp { position: relative; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; background: var(--page); font-size: 13.5px; }
+.mp-bar { display: flex; align-items: center; gap: 5px; padding: 7px 10px; background: var(--surface-2); border-bottom: 1px solid var(--border); }
+.mp-bar i { width: 7px; height: 7px; border-radius: 50%; background: var(--axis); }
+.mp-bar span { margin-left: 8px; font-size: 11.5px; color: var(--muted); font-family: ui-monospace, Menlo, monospace; }
+.mp-row { display: flex; justify-content: space-between; gap: 10px; padding: 8px 12px; border-bottom: 1px dashed var(--grid); transition: background .25s; }
+.mp-row:last-of-type { border-bottom: 0; }
+.mp-row span { color: var(--muted); white-space: nowrap; } .mp-row b { font-weight: 600; text-align: right; }
+.mp-row.hit { background: var(--a-soft); }
+.scan { position: absolute; left: 0; right: 0; top: 30px; height: 3px; background: linear-gradient(90deg, transparent, var(--a), transparent); opacity: 0; }
+.scan.go { animation: scan 1s ease-in-out forwards; }
+@keyframes scan { 0% { top: 30px; opacity: 1; } 90% { opacity: 1; } 100% { top: calc(100% - 3px); opacity: 0; } }
+.ext { display: flex; flex-direction: column; gap: 10px; }
+.ext-btn { align-self: flex-start; font-size: 14px; font-weight: 700; padding: 8px 14px; border-radius: 10px; background: var(--ink); color: var(--page); cursor: pointer; transition: transform .15s; }
+.ext-btn:hover { transform: translateY(-2px); }
+.ext-btn.busy { opacity: .6; pointer-events: none; }
+.ext-out .res { display: flex; align-items: baseline; gap: 10px; padding: 4px 0; opacity: 0; transform: translateY(6px); transition: opacity .35s, transform .35s; font-size: 14px; }
+.ext-out .res span { width: 46px; color: var(--muted); }
+.ext-out .res small { color: var(--ink-2); }
+.tg { white-space: nowrap; font-style: normal; font-weight: 700; font-size: 12.5px; padding: 2px 9px; border-radius: 999px; background: var(--g-soft); color: #0b7a0b; }
+.tg.cr { background: var(--b-soft); color: var(--b); }
+.copied { font-size: 13.5px; font-weight: 600; color: #0b7a0b; opacity: 0; transition: opacity .35s; margin-top: 2px; }
+.ext-out .show { opacity: 1; transform: none; }
+.bk-foot { margin-top: auto; display: flex; justify-content: space-between; align-items: center; font-size: 13px; color: var(--muted); }
+.bk-foot .go { margin: 0; font-size: 14.5px; }
+@media (prefers-reduced-motion: reduce) { .flipcard .face { transition: none; } }
 .card ul { margin: 0 0 6px; padding-left: 18px; color: var(--ink-2); font-size: 14px; }
 .card li { margin: 3px 0; }
 
@@ -286,18 +326,39 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
       <div class="go">Open project <span>→</span></div>
     </a>
 
-    <a data-short="Approval Extractor" class="card" href="projects/approval-extractor.html">
-      <span class="status live">Live demo</span>
-      <h3>Approval Extractor (Chrome extension)</h3>
-      <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="A one-click browser button that reads an approval page and writes the accounting note for you. No AI, just clear rules."></span></div>
-      <p>A one-click Chrome extension that reads an open approval page and copies a draft accounting treatment for each funding line, ready to paste.</p>
-      <ul>
-        <li>A page reader and a rules engine, connected only by message passing</li>
-        <li>Flags low-confidence fields for review instead of guessing</li>
-        <li>No AI and no server, on purpose: it reads the page and writes to your clipboard</li>
-      </ul>
-      <div class="tags"><span>Chrome extension (MV3)</span><span>JavaScript</span><span>Rules engine</span></div>
-      <div class="go">Open project <span>→</span></div>
+    <a data-short="Approval Extractor" class="card flipcard" href="projects/approval-extractor.html" data-demo="extractor">
+      <div class="face front">
+        <span class="status live">Live demo</span>
+        <h3>Approval Extractor (Chrome extension)</h3>
+        <div class="tldr"><span class="lbl">In plain English <i>· hover to decode</i></span><span class="tx" data-text="A one-click browser button that reads an approval page and writes the accounting note for you. No AI, just clear rules."></span></div>
+        <p>A one-click Chrome extension that reads an open approval page and copies a draft accounting treatment for each funding line, ready to paste.</p>
+        <ul>
+          <li>A page reader and a rules engine, connected only by message passing</li>
+          <li>Flags low-confidence fields for review instead of guessing</li>
+          <li>No AI and no server, on purpose: it reads the page and writes to your clipboard</li>
+        </ul>
+        <div class="tags"><span>Chrome extension (MV3)</span><span>JavaScript</span><span>Rules engine</span></div>
+        <div class="front-foot"><div class="go">Open project <span>→</span></div><span class="tryit" role="button" tabindex="0">▶ Try it</span></div>
+      </div>
+      <div class="face back" aria-label="Mini demo of the Approval Extractor">
+        <div class="bk-head"><b>Try it</b><span>Approval Extractor</span><span class="bk-x" role="button" tabindex="0">↩ Flip back</span></div>
+        <div class="mp">
+          <div class="mp-bar"><i></i><i></i><i></i><span>tidewater-approvals.example/APV-1042</span></div>
+          <div class="mp-row"><span>Partner</span><b>Coral Bay Systems</b></div>
+          <div class="mp-row" data-out="0"><span>Line 1</span><b>Co-marketing event · $12,000 cash</b></div>
+          <div class="mp-row" data-out="1"><span>Line 2</span><b>Credits to the customer · $5,000</b></div>
+          <div class="scan"></div>
+        </div>
+        <div class="ext">
+          <span class="ext-btn" role="button" tabindex="0">🧩 Read this page</span>
+          <div class="ext-out">
+            <div class="res"><span>Line 1</span><em class="tg">OpEx</em><small>cash paid for marketing</small></div>
+            <div class="res"><span>Line 2</span><em class="tg cr">Contra revenue</em><small>a discount to the customer</small></div>
+            <div class="copied">✓ Draft note copied, ready to paste</div>
+          </div>
+        </div>
+        <div class="bk-foot"><span>Fictional data · no AI, just rules</span><span class="go">Full demo <span>→</span></span></div>
+      </div>
     </a>
 
     <a data-short="Partner Agreements" class="card" href="projects/partner-agreement-review.html">
@@ -557,6 +618,39 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
       textNodes(el).forEach(function(n){ var final=n.nodeValue; decode(function(v){ n.nodeValue=v; }, final, t[1], t[2]); }); });
   }
   if(document.getElementById("intro")) document.addEventListener("intro:done", heroDecode, {once:true});
+})();
+</script>
+<script>
+(function(){
+  var hover=matchMedia("(hover: hover)").matches;
+  var demos={
+    extractor:function(card,done){
+      var rows=card.querySelectorAll(".mp-row"), scan=card.querySelector(".scan"), res=card.querySelectorAll(".ext-out .res"), cp=card.querySelector(".copied"), btn=card.querySelector(".ext-btn"), T=[];
+      btn.classList.add("busy"); scan.classList.remove("go"); void scan.offsetWidth; scan.classList.add("go");
+      rows.forEach(function(rw,i){ T.push(setTimeout(function(){ rw.classList.add("hit"); }, 150+i*260)); });
+      res.forEach(function(x,i){ T.push(setTimeout(function(){ x.classList.add("show"); }, 1100+i*350)); });
+      T.push(setTimeout(function(){ cp.classList.add("show"); btn.classList.remove("busy"); btn.textContent="↻ Run again"; done&&done(); }, 1900));
+      card._timers=T;
+    }
+  };
+  function reset(card){ (card._timers||[]).forEach(clearTimeout); card.querySelectorAll(".hit,.show").forEach(function(e){ e.classList.remove("hit","show"); });
+    var b=card.querySelector(".ext-btn"); if(b){ b.classList.remove("busy"); b.textContent="🧩 Read this page"; } }
+  document.querySelectorAll(".flipcard").forEach(function(card){
+    var demo=demos[card.dataset.demo], ft=null, auto=null;
+    function flip(on){ clearTimeout(ft); clearTimeout(auto); card.classList.toggle("flipped",on);
+      card.querySelector(".back").setAttribute("aria-hidden",String(!on)); card.querySelector(".front").setAttribute("aria-hidden",String(on));
+      if(on){ auto=setTimeout(function(){ reset(card); demo(card); },800); } else reset(card); }
+    function act(el,fn){ el.addEventListener("click",function(e){ e.preventDefault(); e.stopPropagation(); fn(); });
+      el.addEventListener("keydown",function(e){ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); e.stopPropagation(); fn(); } }); }
+    act(card.querySelector(".tryit"),function(){ flip(true); });
+    act(card.querySelector(".bk-x"),function(){ flip(false); });
+    act(card.querySelector(".ext-btn"),function(){ clearTimeout(auto); reset(card); demo(card); });
+    card.querySelector(".back").addEventListener("click",function(e){ if(!e.target.closest(".go")) e.preventDefault(); });
+    if(hover){
+      card.addEventListener("mouseenter",function(){ ft=setTimeout(function(){ flip(true); },1300); });
+      card.addEventListener("mouseleave",function(){ flip(false); });
+    }
+  });
 })();
 </script>
 </body>
