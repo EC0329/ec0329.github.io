@@ -82,12 +82,30 @@ a.card:hover .go span { transform: translateX(3px); }
 footer { padding: 34px 0 60px; color: var(--muted); font-size: 13px; border-top: 1px solid var(--border); margin-top: 56px; }
 /* intro */
 #intro { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: var(--page); transition: opacity .55s ease .1s, visibility .65s; cursor: pointer; }
-#intro svg { transition: transform .6s cubic-bezier(.4,0,.2,1), opacity .45s ease, filter .6s ease; }
 #intro.gone { opacity: 0; visibility: hidden; }
-#intro.gone svg { transform: translateY(-18px) scale(.94); opacity: 0; filter: blur(6px); }
-#intro .ink { fill: none; stroke: var(--ink); stroke-width: 6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 1; stroke-dashoffset: 1; animation: draw 1.35s cubic-bezier(.65,0,.35,1) .15s forwards; }
-#intro .dot { fill: var(--ink); transform-box: fill-box; transform-origin: center; transform: scale(0); animation: dotpop .38s cubic-bezier(.34,1.56,.64,1) 1.45s forwards; }
-@keyframes dotpop { to { transform: scale(1); } }
+.ledger { width: min(500px, 88vw); font-size: 17px; transition: transform .6s cubic-bezier(.4,0,.2,1), opacity .45s ease, filter .6s ease; }
+#intro.gone .ledger { transform: translateY(-18px) scale(.96); opacity: 0; filter: blur(6px); }
+.ledger .fx { display: flex; align-items: center; gap: 12px; height: 46px; padding: 0 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); box-shadow: var(--shadow); font: 15px/1 ui-monospace, "SF Mono", Menlo, monospace; color: var(--ink); margin-bottom: 18px; }
+.ledger .fx i { font-style: italic; font-weight: 700; color: var(--muted); padding-right: 12px; border-right: 1px solid var(--border); }
+.ledger .fx .caret { width: 2px; height: 18px; background: var(--a); margin-left: -10px; animation: blinkc .9s steps(1) infinite; }
+@keyframes blinkc { 50% { opacity: 0; } }
+.ledger .row, .ledger .total { display: flex; justify-content: space-between; align-items: baseline; padding: 10px 4px; border-bottom: 1px solid var(--grid); opacity: 0; transform: translateY(8px); animation: rowIn .4s ease forwards; }
+.ledger .row span:first-child { color: var(--ink-2); }
+.ledger .row .ck { font-weight: 700; color: var(--g); transform: scale(0); display: inline-block; animation: ckPop .35s cubic-bezier(.34,1.56,.64,1) forwards; }
+.ledger .r1 { animation-delay: .95s; } .ledger .r1 .ck { animation-delay: 1.2s; }
+.ledger .r2 { animation-delay: 1.15s; } .ledger .r2 .ck { animation-delay: 1.4s; }
+.ledger .r3 { animation-delay: 1.35s; } .ledger .r3 .ck { animation-delay: 1.6s; }
+.ledger .total { border-bottom: 0; padding-top: 16px; animation-delay: 1.75s; position: relative; }
+.ledger .total span { font-weight: 700; text-transform: uppercase; letter-spacing: .08em; font-size: 13px; color: var(--muted); }
+.ledger .total b { font-size: 30px; letter-spacing: -.02em; background: linear-gradient(90deg, var(--a), var(--b)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.ledger .total::before, .ledger .total::after { content: ""; position: absolute; right: 4px; width: 62%; height: 2px; background: var(--ink); transform: scaleX(0); transform-origin: right; animation: rule .45s cubic-bezier(.65,0,.35,1) forwards; }
+.ledger .total::before { bottom: -2px; animation-delay: 2.05s; }
+.ledger .total::after { bottom: -7px; animation-delay: 2.2s; }
+.ledger .fx span { white-space: nowrap; overflow: hidden; }
+@media (max-width: 480px) { .ledger .fx { font-size: 12.5px; gap: 9px; } .ledger .fx i { padding-right: 9px; } .ledger .total b { font-size: 26px; } }
+@keyframes rowIn { to { opacity: 1; transform: none; } }
+@keyframes ckPop { to { transform: scale(1); } }
+@keyframes rule { to { transform: scaleX(1); } }
 @keyframes draw { to { stroke-dashoffset: 0; } }
 @keyframes pop { to { opacity: 1; } }
 
@@ -188,10 +206,13 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
 
 
 <div id="intro" aria-hidden="true">
-  <svg viewBox="0 0 140 120" width="260" height="223">
-    <path class="ink" pathLength="1" d="M14,94 C28,88 40,70 46,50 C51,32 49,16 41,16 C33,16 30,34 30,56 C30,72 31,84 30,96 C34,82 42,68 53,68 C63,68 64,80 64,88 C64,95 68,98 74,96 C82,93 87,84 90,74 C89,84 88,92 92,96 C96,99 104,97 112,90 C118,85 122,80 126,76" />
-    <circle class="dot" cx="91" cy="52" r="4.6" />
-  </svg>
+  <div class="ledger">
+    <div class="fx"><i>fx</i><span id="fxText"></span><span class="caret"></span></div>
+    <div class="row r1"><span>Read the contract</span><span class="ck">✓</span></div>
+    <div class="row r2"><span>Apply the rules</span><span class="ck">✓</span></div>
+    <div class="row r3"><span>A person signs off</span><span class="ck">✓</span></div>
+    <div class="total"><span>Total</span><b>Emma Chang</b></div>
+  </div>
 </div>
 
 <header class="hero" id="home"><div class="wrap hero-in">
@@ -374,11 +395,14 @@ body.drawing .pencil { background: var(--ink); color: var(--page); }
 <script>
 (function(){
   var intro=document.getElementById("intro"); if(!intro) return;
-  if (matchMedia("(prefers-reduced-motion: reduce)").matches) { intro.remove(); return; }
+  var seen=false; try { seen=sessionStorage.getItem("introSeen"); sessionStorage.setItem("introSeen","1"); } catch(e){}
+  if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) { intro.remove(); return; }
   document.body.classList.add("pre");
+  var fx=document.getElementById("fxText"), f="=REVIEW(read, rule, sign-off)", k=0;
+  (function type(){ fx.textContent=f.slice(0,++k); if(k<f.length) setTimeout(type, 24); })();
   var done=false;
   function hideIntro(){ if(done) return; done=true; intro.classList.add("gone"); setTimeout(function(){ document.body.classList.remove("pre"); },320); setTimeout(function(){ intro.remove(); },900); }
-  intro.addEventListener("click",hideIntro); setTimeout(hideIntro,2150);
+  intro.addEventListener("click",hideIntro); addEventListener("keydown",hideIntro,{once:true}); setTimeout(hideIntro,3000);
 })();
 </script>
 <script>
